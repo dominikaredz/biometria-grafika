@@ -20,7 +20,7 @@
 
   const {
     ImageIO, ImageProcessing, Histogram, Shapes, UI, ColorPicker, DrawingTool, ShapeForm, ColorSpaces,
-    Filters, Thresholding, StructuringElementEditor, Convolution,
+    Filters, Thresholding, StructuringElementEditor, Convolution, KeystrokePanel,
   } = window.BioEditor;
 
   const MAX_UNDO = 30;
@@ -115,8 +115,40 @@
   const sobelMode = UI.createSegmented($('sobel-mode'));
   const seEditor = StructuringElementEditor.create($('se-editor'));
   const morphButtons = Array.from(document.querySelectorAll('[data-morph]'));
+  /**
+   * Zakładka „Klasyfikacja” nie pracuje na obrazie – w obszarze roboczym
+   * pokazujemy wtedy tabele wyników zamiast kanwy.
+   */
+  function showWorkspaceFor(tab) {
+    const classify = tab === 'classify';
+    $('ks-view').hidden = !classify;
+    document.querySelector('.canvas-wrap').hidden = classify;
+  }
+
   const tabs = UI.createTabs($('tool-tabs'), document.querySelector('.sidebar'), {
     storageKey: 'bioEditor.tab',
+    onChange: showWorkspaceFor,
+  });
+  showWorkspaceFor(tabs.value);
+
+  KeystrokePanel.create({
+    folderBtn: $('btn-ks-folder'),
+    filesBtn: $('btn-ks-files'),
+    folderInput: $('ks-folder-input'),
+    filesInput: $('ks-files-input'),
+    summary: $('ks-summary'),
+    labelRule: $('ks-label-rule'),
+    features: $('ks-features'),
+    kMin: $('ks-kmin'),
+    kMax: $('ks-kmax'),
+    centroids: $('ks-centroids'),
+    treeDepth: $('ks-tree-depth'),
+    weighted: $('ks-weighted'),
+    tree: $('ks-tree'),
+    run: $('btn-ks-run'),
+    results: $('ks-results'),
+  }, {
+    setStatus: (text) => UI.setStatus(el.status, text),
   });
   const colorPicker = ColorPicker.create($('panel-color'), { onChange: showDrawingColor });
 

@@ -17,6 +17,9 @@ Spis treści:
    - [filters.js](#412-filtersjs--filtry-sąsiedztwa-i-morfologia)
    - [thresholding.js](#413-thresholdingjs--zaawansowana-binaryzacja)
    - [convolution.js](#415-convolutionjs--filtry-splotowe)
+   - [keystroke.js](#416-keystrokejs--próbki-i-wektory-cech)
+   - [classifiers.js](#417-classifiersjs--metryki-klasyfikatory-leave-one-out)
+   - [keystrokePanel.js](#418-keystrokepaneljs--interfejs-klasyfikacji)
    - [colorSpaces.js](#44-colorspacesjs--przeliczanie-kolorów)
    - [raster.js](#45-rasterjs--rysowanie-linii-okręgów-i-prostokątów)
    - [shapes.js](#46-shapesjs--kształty-jako-obiekty)
@@ -43,7 +46,7 @@ Aplikacja działa w przeglądarce i składa się z trzech rodzajów plików:
 
 Układ ekranu: u góry pasek z operacjami na pliku i historią, po lewej
 pionowy pasek **zakładek** (Biometria: Progowanie, Metody, Histogram, Korekta,
-Splot, Efekty; Grafika: Kolor, Kształty, Filtry, Morfologia),
+Splot, Efekty, Klasyfikacja; Grafika: Kolor, Kształty, Filtry, Morfologia),
 obok panel wybranej zakładki z **histogramem przypiętym na dole**, a w środku
 obraz. Motyw jest ciemny.
 
@@ -263,10 +266,10 @@ W `index.html` skrypty są wczytywane w tej kolejności:
 
 1. `imageIO.js`, `imageProcessing.js`, `histogram.js` – biometria,
 2. `filters.js`, `thresholding.js`, `convolution.js` – filtry, morfologia,
-   metody binaryzacji i splot,
+   metody binaryzacji i splot; `keystroke.js`, `classifiers.js` – klasyfikacja,
 3. `colorSpaces.js`, `raster.js`, `shapes.js` – algorytmy grafiki,
 4. `ui.js`, `colorPicker.js`, `drawingTool.js`, `shapeForm.js`,
-   `structuringElementEditor.js` – interfejs,
+   `structuringElementEditor.js`, `keystrokePanel.js` – interfejs,
 5. `main.js` – na końcu, bo korzysta ze wszystkich poprzednich.
 
 Używamy zwykłych `<script src>`, a nie „modułów ES”, bo moduły nie działają
@@ -1053,6 +1056,10 @@ moduły, trzyma stan dokumentu i obsługuje przyciski.
 - `binChannel`, `histView`, `histOpsMode`, `toolSelector` – przełączniki
   segmentowe (kanał binaryzacji, widok histogramu, tryb operacji, narzędzie).
 - `tabs` – zakładki narzędzi (`UI.createTabs`, zapamiętywane w przeglądarce).
+  Przy każdej zmianie zakładki `showWorkspaceFor(zakładka)` decyduje, co widać
+  w obszarze roboczym: w zakładce „Klasyfikacja” tabele wyników zamiast obrazu.
+- `KeystrokePanel.create(...)` – panel klasyfikacji; dostaje elementy strony
+  i funkcję do pisania na pasku statusu.
 - `colorPicker`, `drawing`, `shapeForm` – utworzone panele i narzędzia.
 
 #### Funkcje
@@ -1569,6 +1576,179 @@ a wagi rozdziela się spacjami, przecinkami lub średnikami; ułamki można wpis
 jako `1/16`. `parseKernel` sprawdza, czy wszystkie wiersze mają tyle samo wag
 i czy maska nie przekracza 51×51. Zwraca `{ kernel }` albo `{ error }`
 z opisem po polsku, np. „Wiersz 2 ma 1 wag, a pierwszy 2.”.
+---
+
+### 4.16. `keystroke.js` – próbki i wektory cech
+
+Moduł: `BioEditor.Keystroke`. Biometria, zadanie 5 (Keystroke Dynamics –
+rozpoznawanie osoby po sposobie pisania na klawiaturze).
+
+**Dane.** Jedna **próbka** = jeden plik = jedno przepisanie tekstu przez jednego
+użytkownika. Każdy wiersz pliku to **pomiar**: klawisz, czas wciśnięcia
+(liczony od wciśnięcia poprzedniego klawisza – to **flight time**, czas
+„przelotu” palca) i czas puszczenia (liczony od wciśnięcia bieżącego – to
+**dwell time**, czas trzymania klawisza).
+
+#### `parseSample(text)` – wczytanie próbki
+
+- Zamienia tekst pliku na listę `{ key, flight, dwell }`.
+- **Separator** wykrywa sam: średnik, tabulator, przecinek – ten, który występuje
+  w większości wierszy; jeśli żaden, dzieli po spacjach.
+- **Dwie ostatnie kolumny** to liczby, a wszystko przed nimi to klawisz. Dzięki
+  temu klawiszem może być nawet przecinek albo spacja.
+- Wiersze, w których ostatnie kolumny nie są liczbami (np. nagłówek), pomija.
+- Nazwy klawiszy ujednolica (`normalizeKey`): małe litery, „Space” i „ ” → `space`.
+
+#### `labelFromPath(path, rule)` – kto napisał próbkę
+
+Etykieta (użytkownik) z nazwy pliku, według reguły wybranej w panelu:
+`'folder'` – nazwa folderu (`user01/proba3.txt` → `user01`), `'prefix'` – początek
+nazwy do `_`, `-`, `.` (`user01_3.txt` → `user01`), `'letters'` – nazwa bez końcowego
+numeru (`anna12.txt` → `anna`).
+
+#### `FEATURE_SETS` – zestawy cech
+
+Cztery zestawy, każdy kolejny dokłada jeden rodzaj cech – porównanie wyników
+pokazuje, co naprawdę pomaga:
+
+| Zestaw | Cechy |
+|--------|-------|
+| `dwell` | średni dwell każdej litery (standard z treści zadania) |
+| `dwellFlight` | + średni flight do każdej litery |
+| `digraphs` | + średni flight dla najczęstszych **digrafów** (par liter, np. „a→l”) – czas dojścia do litery zależy od tego, skąd przychodzi palec |
+| `full` | mediany zamiast średnich + zmienność dwell liter + tempo globalne (mediany, rozrzut, udział długich przerw) |
+
+#### `buildFeatures(samples, { set, minShare, maxFlight, digraphs, standardize })`
+
+Zamienia próbki na **wektory cech** (tablice liczb tej samej długości –
+klasyfikator porównuje tylko takie). Kroki:
+1. **Wybór liter:** tylko te, które występują w co najmniej połowie próbek
+   (`minShare = 0,5`) – rzadkie litery dawałyby głównie braki danych.
+2. **Statystyka** czasów dla każdej litery (średnia albo mediana). Flight dłuższy
+   niż `maxFlight` = 1500 ms to przerwa / zamyślenie, a nie cecha pisania –
+   pomijamy go.
+3. **Braki** (litery nie było w próbce) – wstawiamy średnią tej cechy z całego
+   zbioru, czyli wartość „neutralną”, która nie przybliża próbki do nikogo.
+4. **Standaryzacja (z-score):** każda cecha → (x − średnia) / odchylenie. Bez
+   tego cechy w setkach milisekund (flight) przytłoczyłyby w odległości cechy
+   w dziesiątkach (dwell, odchylenia).
+
+Kroki 3–4 używają statystyk całego zbioru, ale **bez etykiet** – nie wiedzą,
+kto jest kim, więc nie zdradzają odpowiedzi w teście leave-one-out.
+
+Zwraca `{ vectors, names }` – wektory i nazwy cech (np. `dwell(a)`, `flight(a→l)`).
+
+---
+
+### 4.17. `classifiers.js` – metryki, klasyfikatory, leave-one-out
+
+Moduł: `BioEditor.Classifiers`.
+
+#### `METRICS` – metryki odległości
+
+Metryka mówi, jak bardzo dwa wektory cech się różnią (0 = identyczne).
+Dla a = (0, 0, 0), b = (3, 4, 0):
+
+| Metryka | Wzór | Wynik | Charakter |
+|---------|------|-------|-----------|
+| Euklidesowa | √Σ (aᵢ − bᵢ)² | 5 | odległość „w linii prostej” |
+| Manhattan | Σ \|aᵢ − bᵢ\| | 7 | suma różnic; mniej czuła na jedną dużą różnicę |
+| Czebyszewa | max \|aᵢ − bᵢ\| | 4 | liczy się tylko największa różnica |
+| Minkowskiego (p = 3) | (Σ \|aᵢ − bᵢ\|³)^(1/3) | 4,50 | uogólnienie: p = 1 Manhattan, p = 2 Euklides |
+| kosinusowa | 1 − cos(kąt) | – | porównuje „kształt” profilu, nie skalę (ktoś pisze wolniej, ale z tymi samymi proporcjami) |
+| Bray-Curtis | Σ \|aᵢ − bᵢ\| / Σ (aᵢ + bᵢ) | – | różnica względna, wynik 0–1 |
+| Canberra | Σ \|aᵢ − bᵢ\| / (\|aᵢ\| + \|bᵢ\|) | – | każda cecha waży tyle samo |
+| Hamminga | liczba cech różniących się o > 0,5σ | 2 | „ile cech się nie zgadza” |
+
+Bray-Curtis i Canberra zakładają wartości nieujemne, więc dostają cechy
+przeskalowane do [0, 1] (`metricVectors`, skalowanie min-max), a nie
+standaryzowane (te bywają ujemne).
+
+#### `distanceMatrix` / `metricDistanceMatrix` – macierz odległości
+
+Tablica N × N z odległościami między wszystkimi parami próbek. Liczona **raz**
+na metrykę i potem używana przez wszystkie wartości k i klasyfikatory – to
+najdroższa część (N² · liczba cech), więc nie warto jej powtarzać.
+
+#### `looKnn(D, labels, ks, { weighted })` – k-NN z leave-one-out
+
+- **k-NN:** próbkę testową przypisujemy do użytkownika, który najczęściej
+  występuje wśród jej **k najbliższych** próbek.
+- **Remis** (np. k = 2: jeden głos na Annę, jeden na Piotra): wygrywa klasa,
+  której przedstawiciel jest bliżej.
+- **weighted:** głos sąsiada ma wagę 1 / odległość – bliższy sąsiad waży więcej.
+- **Leave-one-out:** każda próbka po kolei jest testowa, reszta treningowa.
+  Sąsiadów sortujemy raz na próbkę, a potem liczymy głosy dla wszystkich k
+  naraz – dlatego cała tabela k = 1…15 kosztuje niewiele więcej niż jedno k.
+- Zwraca skuteczność (0–1) dla każdego k.
+
+#### `naiveBayesPredict` i `looNaiveBayes` – Naive Bayes
+
+- **Twierdzenie Bayesa:** P(użytkownik | cechy) ∝ P(użytkownik) · P(cechy | użytkownik).
+  Wybieramy użytkownika z największym prawdopodobieństwem.
+- **„Naiwne” założenie:** cechy są od siebie niezależne, więc
+  P(cechy | użytkownik) = iloczyn rozkładów normalnych (Gaussa) każdej cechy.
+  Każdy rozkład ma średnią μ i wariancję σ² z próbek treningowych tego
+  użytkownika.
+- **Różnica względem k-NN:** Bayes „wie”, które cechy są u danej osoby stałe
+  (mała wariancja) – różnica w takiej cesze bardzo obniża prawdopodobieństwo.
+  Różnica w cesze, która u tej osoby i tak się waha, prawie nic nie zmienia.
+- **Logarytmy:** mnożenie wielu małych prawdopodobieństw dałoby liczby zbyt małe
+  dla komputera, więc sumujemy ich logarytmy.
+- **Kurczenie wariancji:** użytkownik z 1–2 próbkami miałby wariancję ≈ 0
+  i absurdalnie pewne wyniki. Wariancję klasy mieszamy więc z wariancją całego
+  zbioru: σ² = (Σ (x − μ)² + λ · σ²_global) / (n + λ).
+- **„Dla k najbliższych sąsiadów”** (treść zadania): Bayesa trenujemy tylko na
+  k najbliższych próbkach (wg metryki) – lokalny Naive Bayes. `k = 'all'` –
+  klasyczny Bayes na całym zbiorze (metryka nie ma wtedy znaczenia).
+
+#### `kMeans(points, m)` i `looCentroid(vectors, labels, metric, m)` – dodatkowy klasyfikator
+
+- **k-Means** dzieli punkty na m grup: start z m punktów jako środków →
+  przypisanie każdego punktu do najbliższego środka → środek = średnia jego
+  punktów → powtarzanie, aż nic się nie zmienia.
+- **Najbliższy centroid:** próbki każdego użytkownika streszczamy m środkami
+  (m = 1 → po prostu średni wektor użytkownika), a próbkę testową przypisujemy
+  do użytkownika z najbliższym środkiem. Szybkie i odporne na pojedyncze
+  nietypowe próbki.
+
+#### `buildTree`, `treePredict`, `looTree` – drzewo decyzyjne (dodatkowy klasyfikator)
+
+- Drzewo zadaje pytania typu „czy cecha j ≤ próg?” i schodzi w lewo lub w prawo,
+  aż do liścia z odpowiedzią (użytkownikiem).
+- **Budowa (CART):** w każdym węźle sprawdzamy wszystkie cechy i progi i wybieramy
+  pytanie, które najlepiej rozdziela użytkowników – najmniejszy **współczynnik
+  Giniego** w gałęziach (Gini = 1 − Σ p²; 0 = w gałęzi tylko jedna osoba).
+  Rekurencyjnie, aż gałąź jest „czysta” albo osiągniemy maksymalną głębokość.
+- **Uwaga:** przy płytkim drzewie liście zawierają kilka osób i LOO potrafi dać
+  wynik gorszy niż losowanie. Po usunięciu próbki testowej jej osoba ma w liściu
+  o jedną próbkę mniej i przegrywa głosowanie. Dlatego domyślna głębokość to 20.
+
+---
+
+### 4.18. `keystrokePanel.js` – interfejs klasyfikacji
+
+Moduł: `BioEditor.KeystrokePanel`. Panel w zakładce „Klasyfikacja” i tabele
+wyników w obszarze roboczym.
+
+#### `create(el, { setStatus })`
+
+- **Wczytywanie:** „Wczytaj folder…” (`<input webkitdirectory>` – przeglądarka
+  pozwala wybrać cały folder; ścieżki plików są w `webkitRelativePath`) albo
+  „Wczytaj pliki…” (zaznaczenie wielu plików). Tekst plików czyta `file.text()`.
+- **`showSummary()`** – liczba próbek, użytkowników i pomiarów po wczytaniu;
+  ostrzega, gdy użytkownik ma tylko jedną próbkę (nie da się go rozpoznać w LOO)
+  i gdy reguła etykiety jest zła (np. każdy plik to „inny użytkownik”).
+- **`run()`** – dla każdego wybranego zestawu cech i każdej metryki: macierz
+  odległości → k-NN dla wszystkich k → Naive Bayes dla k ≥ 2 → najbliższy
+  centroid. Do tego Naive Bayes na całym zbiorze i drzewo decyzyjne. Na końcu
+  karta z najlepszą kombinacją i wpis na pasku statusu.
+- **Responsywność:** między metrykami `await yieldToBrowser()` (setTimeout 0)
+  oddaje na chwilę sterowanie przeglądarce, żeby odświeżył się napis z postępem
+  i strona nie „zamarzła”.
+- **`table(...)`** – tabela metryka × k; kolor komórki zależy od skuteczności
+  (zmienna CSS `--level`, „mapa ciepła”), najlepsza komórka ma żółtą ramkę.
+  Teksty wstawiane przez `textContent` – nazwy plików nie mogą „wstrzyknąć” HTML.
 
 ---
 
@@ -1684,10 +1864,32 @@ z opisem po polsku, np. „Wiersz 2 ma 1 wag, a pierwszy 2.”.
 3. Wynik: kolorowe, „schodkowe” kontury na czarnym tle; status:
    „filtr Predatora (piksel 4, siła 2): 44 ms”.
 
+### 5.13. Klasyfikacja leave-one-out
+
+1. Zakładka „Klasyfikacja” → obszar roboczy pokazuje widok wyników zamiast obrazu.
+2. „Wczytaj folder…” → wybór folderu z podfolderami użytkowników →
+   `parseSample` dla każdego pliku → podsumowanie: „Próbek: 96, użytkowników: 12…”.
+3. „Uruchom testy leave-one-out” → dla zestawu cech `buildFeatures` → dla każdej
+   z 8 metryk: macierz odległości → `looKnn` (k = 1…15) → `looNaiveBayes` →
+   `looCentroid`; potem Naive Bayes na całym zbiorze i drzewo.
+4. Tabele z wynikami i karta „Najlepszy wynik: …% – k-NN, k = …, metryka …,
+   cechy: …”.
+
 ## 6. Słowniczek pojęć
 
 | Pojęcie | Wyjaśnienie |
 |---------|-------------|
+| **Keystroke Dynamics** | Rozpoznawanie osoby po rytmie pisania na klawiaturze. |
+| **Dwell / flight time** | Czas trzymania klawisza / czas od wciśnięcia poprzedniego klawisza. |
+| **Digraf** | Para kolejnych klawiszy, np. „a→l”. |
+| **Wektor cech** | Tablica liczb opisująca próbkę; klasyfikator porównuje wektory. |
+| **Standaryzacja (z-score)** | (x − średnia) / odchylenie – sprowadza cechy do wspólnej skali. |
+| **Metryka odległości** | Sposób liczenia, jak bardzo różnią się dwa wektory. |
+| **k-NN** | Klasyfikacja głosowaniem k najbliższych próbek. |
+| **Naive Bayes** | Klasyfikator probabilistyczny zakładający niezależność cech. |
+| **Leave-one-out** | Test: każda próbka po kolei testowa, reszta treningowa. |
+| **Centroid** | Średni wektor grupy próbek. |
+| **Drzewo decyzyjne** | Klasyfikator zadający kolejne pytania „cecha ≤ próg?”. |
 | **Splot (konwolucja)** | Filtr liniowy: piksel = ważona suma sąsiadów, wagi w masce. |
 | **Maska (jądro, kernel)** | Mała tabela wag używana w splocie. |
 | **Rozmycie Gaussa** | Splot z maską o wagach w kształcie „dzwonu” (rozkład normalny). |

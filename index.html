@@ -52,6 +52,10 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4z"/><circle cx="16.5" cy="16.5" r="3.5"/></svg>
         <span>Efekty</span>
       </button>
+      <button type="button" role="tab" data-tab="classify" aria-selected="false" title="Keystroke Dynamics: k-NN, Naive Bayes, metryki, leave-one-out">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v10H3z"/><path d="M6 10h1M9 10h1M12 10h1M15 10h1M18 10h0M7 14h10"/></svg>
+        <span>Klasyfikacja</span>
+      </button>
       <span class="tabbar-group">Grafika</span>
       <button type="button" role="tab" data-tab="color" aria-selected="false" title="Wybór koloru RGB / CMYK">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.5-.8 1.5-1.5 0-1.3-1-1.6-1-2.7 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5C21 6.3 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/></svg>
@@ -251,6 +255,62 @@
 
         <p class="hint">Kuwahara wygładza, zachowując krawędzie (efekt obrazu malowanego).
           Predator: piksel = rozmiar bloku pikselizacji (1 = bez), siła = wzmocnienie krawędzi.</p>
+      </section>
+
+      <section class="panel" id="panel-classify" data-tab-panel="classify" hidden>
+        <h2>Klasyfikacja – Keystroke Dynamics</h2>
+
+        <div class="field">
+          <span class="label">Próbki (jeden plik = jedna próbka)</span>
+          <div class="btn-row">
+            <button id="btn-ks-folder" class="btn btn-primary" type="button">Wczytaj folder…</button>
+            <button id="btn-ks-files" class="btn" type="button">Wczytaj pliki…</button>
+          </div>
+          <input id="ks-folder-input" type="file" webkitdirectory multiple hidden>
+          <input id="ks-files-input" type="file" multiple hidden>
+          <p class="hint" id="ks-summary"></p>
+        </div>
+
+        <div class="field">
+          <label class="label" for="ks-label-rule">Użytkownik (etykieta) brany z</label>
+          <select id="ks-label-rule" class="input">
+            <option value="folder">nazwy folderu (user01/probka1.txt)</option>
+            <option value="prefix">początku nazwy pliku (user01_1.txt)</option>
+            <option value="letters">nazwy pliku bez numeru (anna3.txt)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label class="label" for="ks-features">Wektor cech</label>
+          <select id="ks-features" class="input"></select>
+        </div>
+
+        <div class="field range-inputs">
+          <label for="ks-kmin">k od</label>
+          <input id="ks-kmin" class="input" type="number" min="1" max="50" step="1" value="1">
+          <label for="ks-kmax">do</label>
+          <input id="ks-kmax" class="input" type="number" min="1" max="50" step="1" value="15">
+        </div>
+
+        <div class="field param-grid">
+          <label class="label" for="ks-centroids">k-Means: środki na użytkownika</label>
+          <input id="ks-centroids" class="input" type="number" min="1" max="10" step="1" value="1">
+          <label class="label" for="ks-tree-depth">Drzewo: maks. głębokość</label>
+          <input id="ks-tree-depth" class="input" type="number" min="1" max="50" step="1" value="20">
+        </div>
+
+        <label class="checkbox">
+          <input id="ks-weighted" type="checkbox">
+          k-NN: głos ważony odległością (1/d)
+        </label>
+        <label class="checkbox field">
+          <input id="ks-tree" type="checkbox" checked>
+          Drzewo decyzyjne (wolne przy dużym zbiorze)
+        </label>
+
+        <button id="btn-ks-run" class="btn btn-primary btn-block" type="button" disabled>Uruchom testy leave-one-out</button>
+        <p class="hint">Pomiar = wiersz: klawisz, czas wciśnięcia (od poprzedniego klawisza),
+          czas puszczenia (od wciśnięcia). Wyniki pojawią się w obszarze roboczym.</p>
       </section>
 
       <section class="panel" id="panel-color" data-tab-panel="color" hidden>
@@ -498,6 +558,9 @@
 
     <!-- Obszar roboczy z obrazem -->
     <main class="workspace">
+      <div class="ks-view" id="ks-view" hidden>
+        <div id="ks-results"><p class="placeholder">Wczytaj próbki w panelu po lewej i uruchom testy.</p></div>
+      </div>
       <div class="canvas-wrap">
         <canvas id="image-canvas" hidden></canvas>
         <p id="placeholder" class="placeholder">Otwórz obraz, aby zacząć pracę.</p>
@@ -518,6 +581,8 @@
   <script src="js/filters.js"></script>
   <script src="js/thresholding.js"></script>
   <script src="js/convolution.js"></script>
+  <script src="js/keystroke.js"></script>
+  <script src="js/classifiers.js"></script>
   <script src="js/colorSpaces.js"></script>
   <script src="js/raster.js"></script>
   <script src="js/shapes.js"></script>
@@ -526,6 +591,7 @@
   <script src="js/drawingTool.js"></script>
   <script src="js/shapeForm.js"></script>
   <script src="js/structuringElementEditor.js"></script>
+  <script src="js/keystrokePanel.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

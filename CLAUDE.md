@@ -60,6 +60,8 @@ js/histogram.js         – liczenie i rysowanie histogramu (BioEditor.Histogram
 js/filters.js           – filtry sąsiedztwa (mediana, pikselizacja, Kuwahara, Predator…) i morfologia (BioEditor.Filters)
 js/thresholding.js      – Kapur, Niblack, Sauvola, Phansalkar, Bernsen, własna (BioEditor.Thresholding)
 js/convolution.js       – splot z dowolną maską, gotowe maski (BioEditor.Convolution)
+js/keystroke.js         – Keystroke Dynamics: próbki, wektory cech (BioEditor.Keystroke)
+js/classifiers.js       – metryki, k-NN, Naive Bayes, centroid, drzewo, leave-one-out (BioEditor.Classifiers)
 js/colorSpaces.js       – konwersje RGB/CMYK/HSV/HEX (BioEditor.ColorSpaces)
 js/raster.js            – rasteryzacja: Bresenham, midpoint (BioEditor.Raster)
 js/shapes.js            – model kształtów, uchwyty, hit-test, kompozycja (BioEditor.Shapes)
@@ -68,9 +70,12 @@ js/colorPicker.js       – panel wyboru koloru (BioEditor.ColorPicker)
 js/drawingTool.js       – mysz na kanwie: rysowanie/zaznaczanie (BioEditor.DrawingTool)
 js/shapeForm.js         – pola tekstowe parametrów kształtu (BioEditor.ShapeForm)
 js/structuringElementEditor.js – edytor elementu strukturyzującego (BioEditor.StructuringElementEditor)
+js/keystrokePanel.js    – panel klasyfikacji i tabele wyników (BioEditor.KeystrokePanel)
 js/main.js              – stan aplikacji, obsługa zdarzeń, „klej” (ładowany ostatni)
 zadania/                – treści zadań, status, notatki z realizacji
 docs/                   – dokumentacja kodu (pliki-js.md – skrót, przewodnik-po-kodzie.md – szczegóły)
+testy/                  – testy automatyczne w Node (uruchom.js, *.test.js, generator danych keystroke)
+testy.md                – jak testować kolejne zadania
 ```
 
 ### Konwencje modułów
@@ -97,7 +102,7 @@ docs/                   – dokumentacja kodu (pliki-js.md – skrót, przewodni
   przez `state.preview` – nie trafia do historii, `commit()` go odrzuca.
 - Wyjątek od „czystości”: funkcje w `raster.js` rysują DO przekazanego bufora
   (modyfikują go) – wywoływać je tylko na kopii roboczej.
-- Moduły bez DOM (`colorSpaces.js`, `raster.js`, `shapes.js`, `filters.js`, `thresholding.js`, `convolution.js`, `histogram.js`, `imageProcessing.js`) eksportują do
+- Moduły bez DOM (`colorSpaces.js`, `raster.js`, `shapes.js`, `filters.js`, `thresholding.js`, `convolution.js`, `keystroke.js`, `classifiers.js`, `histogram.js`, `imageProcessing.js`) eksportują do
   `window` albo `globalThis`, więc można je załadować w Node przez `require`.
 - Kanały oznaczamy kluczami `'r' | 'g' | 'b' | 'avg'`; średnia to
   `((R + G + B) / 3) | 0` – ta sama definicja wszędzie.
@@ -114,10 +119,13 @@ docs/                   – dokumentacja kodu (pliki-js.md – skrót, przewodni
 ## Uruchamianie i testowanie
 
 - Uruchomienie: otworzyć `index.html` w przeglądarce (bez serwera).
-- Brak testów automatycznych i lintera. Weryfikacja ręczna w przeglądarce;
-  czyste funkcje (`imageProcessing.js`, `filters.js`, `thresholding.js`, `convolution.js`,
-  `colorSpaces.js`, `raster.js`, `shapes.js`) można dodatkowo sprawdzić w Node
-  (trzeba podstawić prostą klasę `ImageData`).
+- **Testy automatyczne:** `node testy/uruchom.js` (czysty Node, bez npm; opis
+  w `testy.md`). Przed commitem wszystkie muszą przechodzić. Do nowego algorytmu
+  dopisz test w `testy/<temat>.test.js` – najlepiej porównanie z wolną
+  implementacją wzorcową z definicji.
+- Interfejs: ręcznie w przeglądarce (konsola bez błędów, odświeżenie Ctrl + F5).
+- Zakładka „Klasyfikacja” pokazuje w obszarze roboczym tabele wyników zamiast
+  kanwy (`showWorkspaceFor` w `main.js`).
 - Nowa metoda binaryzacji = wpis w `Thresholding.METHODS` (parametry) + funkcja
   progu; pola w interfejsie budują się same (`UI.createParamFields`).
 - Chromium + Playwright są dostępne w środowisku chmurowym, jeśli trzeba
