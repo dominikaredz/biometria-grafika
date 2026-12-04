@@ -56,6 +56,10 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v10H3z"/><path d="M6 10h1M9 10h1M12 10h1M15 10h1M18 10h0M7 14h10"/></svg>
         <span>Klasyfikacja</span>
       </button>
+      <button type="button" role="tab" data-tab="fingerprint" aria-selected="false" title="Szkieletyzacja, minucje (Crossing Number), porównanie odcisków">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 0 0-8 8M12 4a8 8 0 0 1 8 8v2M8 12a4 4 0 0 1 8 0v4M12 12v8M16 19c1-1 2-3 2-5M6 17c1-2 2-3 2-5"/></svg>
+        <span>Odciski</span>
+      </button>
       <span class="tabbar-group">Grafika</span>
       <button type="button" role="tab" data-tab="color" aria-selected="false" title="Wybór koloru RGB / CMYK">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.5-.8 1.5-1.5 0-1.3-1-1.6-1-2.7 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5C21 6.3 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/></svg>
@@ -72,6 +76,14 @@
       <button type="button" role="tab" data-tab="morph" aria-selected="false" title="Dylatacja, erozja, otwarcie, zamknięcie">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg>
         <span>Morfologia</span>
+      </button>
+      <button type="button" role="tab" data-tab="transform" aria-selected="false" title="Przesunięcie, obrót, skalowanie figur; zapis i odczyt">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17l4-10 7 3-2 8z"/><path d="M17 4a6 6 0 0 1 3 5"/><path d="M20 9l-1.5-1M20 9l1-1.8"/><circle cx="9" cy="13" r="1" fill="currentColor" stroke="none"/></svg>
+        <span>Przekształć</span>
+      </button>
+      <button type="button" role="tab" data-tab="regions" aria-selected="false" title="Jaki procent obrazu to tereny zielone (lub inny kolor)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c4 3 6 6 6 9a6 6 0 0 1-12 0c0-3 2-6 6-9z"/><path d="M12 21V11M12 15l-3-2M12 13l3-2"/></svg>
+        <span>Tereny</span>
       </button>
     </nav>
 
@@ -313,6 +325,173 @@
           czas puszczenia (od wciśnięcia). Wyniki pojawią się w obszarze roboczym.</p>
       </section>
 
+      <section class="panel" id="panel-fingerprint" data-tab-panel="fingerprint" hidden>
+        <h2>Odciski palców</h2>
+
+        <div class="field param-grid">
+          <label class="label" for="fp-binarization">Binaryzacja</label>
+          <select id="fp-binarization" class="input">
+            <option value="sauvola">lokalna (Sauvola)</option>
+            <option value="otsu">globalna (Otsu)</option>
+            <option value="binary">obraz już binarny</option>
+          </select>
+          <label class="label" for="fp-smoothing">Wygładzenie (promień)</label>
+          <input id="fp-smoothing" class="input" type="number" min="0" max="3" step="1" value="1">
+          <label class="label" for="fp-algorithm">Szkieletyzacja</label>
+          <select id="fp-algorithm" class="input"></select>
+          <label class="label" for="fp-min-distance">Min. odległość minucji (px)</label>
+          <input id="fp-min-distance" class="input" type="number" min="0" max="50" step="1" value="6">
+        </div>
+
+        <div class="field">
+          <span class="label">Typy minucji</span>
+          <div id="fp-types" class="fp-types"></div>
+        </div>
+
+        <div class="btn-row">
+          <button id="btn-fp-skeleton" class="btn" type="button" disabled>Szkieletyzuj</button>
+          <button id="btn-fp-minutiae" class="btn btn-primary" type="button" disabled>Wykryj minucje</button>
+        </div>
+        <div id="fp-result-a" class="fp-result"></div>
+
+        <h3 class="panel-subtitle">Porównanie z drugim odciskiem</h3>
+        <button id="btn-fp-load-b" class="btn btn-block" type="button">Wczytaj odcisk B…</button>
+        <input id="fp-file-b" type="file" accept="image/*" hidden>
+        <p class="hint" id="fp-info-b">Odcisk A = obraz otwarty w edytorze.</p>
+        <canvas id="fp-preview-b" class="fp-preview" hidden></canvas>
+        <div class="field field-inline">
+          <label class="label" for="fp-threshold">Próg podobieństwa (0–1)</label>
+          <input id="fp-threshold" class="input input-narrow" type="number" min="0" max="1" step="0.05" value="0.35">
+        </div>
+        <button id="btn-fp-compare" class="btn btn-primary btn-block" type="button" disabled>Porównaj A z B</button>
+        <div id="fp-compare-result" class="fp-result"></div>
+        <p class="hint">Minucje szuka algorytm Crossing Number na szkielecie linii papilarnych
+          (ciemnych). Kreska przy znaczniku = kierunek linii.</p>
+      </section>
+
+      <section class="panel" id="panel-transform" data-tab-panel="transform" hidden>
+        <h2>Przekształcenia figur</h2>
+        <p class="hint" id="tr-selected">Zaznacz figurę, klikając jej krawędź na obrazie.</p>
+
+        <div class="field">
+          <span class="label">Mysz (chwyć krawędź figury)</span>
+          <div class="segmented" id="tr-mode">
+            <button type="button" data-value="move" class="active">Przesuń</button>
+            <button type="button" data-value="rotate">Obróć</button>
+            <button type="button" data-value="scale">Skaluj</button>
+            <button type="button" data-value="pivot">Punkt</button>
+          </div>
+          <p class="hint" id="tr-mode-hint"></p>
+        </div>
+
+        <div class="field">
+          <span class="label">Punkt odniesienia (obrót, skalowanie)</span>
+          <div class="range-inputs">
+            <label for="tr-px">x</label>
+            <input id="tr-px" class="input" type="number" step="any">
+            <label for="tr-py">y</label>
+            <input id="tr-py" class="input" type="number" step="any">
+          </div>
+          <div class="btn-row">
+            <button id="btn-tr-pivot" class="btn" type="button">Ustaw punkt</button>
+            <button id="btn-tr-center" class="btn" type="button">Środek figury</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="label">Przesunięcie o wektor</span>
+          <div class="range-inputs">
+            <label for="tr-dx">dx</label>
+            <input id="tr-dx" class="input" type="number" step="any" value="20">
+            <label for="tr-dy">dy</label>
+            <input id="tr-dy" class="input" type="number" step="any" value="0">
+          </div>
+          <button id="btn-tr-move" class="btn btn-primary btn-block btn-spaced" type="button">Przesuń</button>
+        </div>
+
+        <div class="field">
+          <span class="label">Obrót wokół punktu</span>
+          <div class="filter-row">
+            <label for="tr-angle">kąt (°)</label>
+            <input id="tr-angle" class="input" type="number" step="any" value="30">
+            <button id="btn-tr-rotate" class="btn btn-primary" type="button">Obróć</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="label">Skalowanie względem punktu</span>
+          <div class="filter-row">
+            <label for="tr-factor">k</label>
+            <input id="tr-factor" class="input" type="number" step="any" value="1.5">
+            <button id="btn-tr-scale" class="btn btn-primary" type="button">Skaluj</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="label">Ostatnia macierz (współrzędne jednorodne)</span>
+          <pre class="tr-matrix" id="tr-matrix">—</pre>
+        </div>
+
+        <h3 class="panel-subtitle">Zapis i odczyt figur</h3>
+        <div class="btn-row">
+          <button id="btn-shapes-save" class="btn" type="button">Zapisz (JSON)</button>
+          <button id="btn-shapes-load" class="btn" type="button">Wczytaj…</button>
+        </div>
+        <input id="shapes-file" type="file" accept=".json,application/json" hidden>
+        <button id="btn-shapes-restore" class="btn btn-block btn-spaced" type="button">Przywróć figury z poprzedniej sesji</button>
+        <p class="hint" id="shapes-io-info">Figury zapisują się też automatycznie w przeglądarce.</p>
+      </section>
+
+      <section class="panel" id="panel-regions" data-tab-panel="regions" hidden>
+        <h2>Tereny zielone (udział koloru)</h2>
+
+        <div class="field">
+          <label class="label" for="cr-preset">Co liczymy</label>
+          <select id="cr-preset" class="input"></select>
+        </div>
+
+        <div class="field param-grid">
+          <label class="label" for="cr-method">Metoda</label>
+          <select id="cr-method" class="input">
+            <option value="hsv">zakres HSV (dowolny kolor)</option>
+            <option value="exg">indeks ExG (zieleń)</option>
+          </select>
+          <label class="label" for="cr-smoothing">Wygładzenie szumu (promień)</label>
+          <input id="cr-smoothing" class="input" type="number" min="0" max="5" step="1" value="1">
+        </div>
+
+        <div class="field" id="cr-hsv-fields">
+          <div class="range-inputs">
+            <label for="cr-hmin">H od</label>
+            <input id="cr-hmin" class="input" type="number" min="0" max="360" step="1">
+            <label for="cr-hmax">do (°)</label>
+            <input id="cr-hmax" class="input" type="number" min="0" max="360" step="1">
+            <label for="cr-smin">S od</label>
+            <input id="cr-smin" class="input" type="number" min="0" max="100" step="1">
+            <label for="cr-smax">do (%)</label>
+            <input id="cr-smax" class="input" type="number" min="0" max="100" step="1">
+            <label for="cr-vmin">V od</label>
+            <input id="cr-vmin" class="input" type="number" min="0" max="100" step="1">
+            <label for="cr-vmax">do (%)</label>
+            <input id="cr-vmax" class="input" type="number" min="0" max="100" step="1">
+          </div>
+          <div class="hue-strip" aria-hidden="true"></div>
+          <p class="hint">H – odcień (0° czerwony, 60° żółty, 120° zielony, 240° niebieski; zakres
+            „od” większe niż „do” przechodzi przez 0°), S – nasycenie, V – jasność.</p>
+        </div>
+
+        <div class="field param-grid" id="cr-exg-fields" hidden>
+          <label class="label" for="cr-exg">Próg ExG = (2G − R − B) / (R + G + B)</label>
+          <input id="cr-exg" class="input" type="number" min="-1" max="2" step="0.01">
+        </div>
+
+        <div class="btn-row">
+          <button id="btn-cr-compute" class="btn btn-primary" type="button" disabled>Oblicz</button>
+          <button id="btn-cr-show" class="btn" type="button" disabled>Pokaż na obrazie</button>
+        </div>
+        <div id="cr-result" class="cr-result"></div>
+      </section>
+
       <section class="panel" id="panel-color" data-tab-panel="color" hidden>
         <h2>Kolor</h2>
 
@@ -400,13 +579,24 @@
 
         <div class="field">
           <span class="label">Narzędzie</span>
-          <div class="segmented" id="shape-tool">
+          <div class="segmented segmented-grid" id="shape-tool">
             <button type="button" data-value="select" class="active">Zaznacz</button>
             <button type="button" data-value="line">Linia</button>
             <button type="button" data-value="rect">Prostokąt</button>
             <button type="button" data-value="circle">Okrąg</button>
+            <button type="button" data-value="bezier">Bézier</button>
+            <button type="button" data-value="polygon">Wielokąt</button>
           </div>
           <p class="hint" id="shape-tool-hint"></p>
+        </div>
+
+        <div class="field field-inline" id="bezier-degree-field" hidden>
+          <label class="label" for="bezier-degree">Stopień krzywej Béziera (n)</label>
+          <input id="bezier-degree" class="input input-narrow" type="number" min="1" max="20" step="1" value="3">
+        </div>
+        <div class="field field-inline" id="polygon-vertices-field" hidden>
+          <label class="label" for="polygon-vertices">Wierzchołki (dla pól tekstowych)</label>
+          <input id="polygon-vertices" class="input input-narrow" type="number" min="3" max="50" step="1" value="5">
         </div>
 
         <div class="field field-inline">
@@ -583,8 +773,12 @@
   <script src="js/convolution.js"></script>
   <script src="js/keystroke.js"></script>
   <script src="js/classifiers.js"></script>
+  <script src="js/skeleton.js"></script>
+  <script src="js/fingerprint.js"></script>
+  <script src="js/colorRegions.js"></script>
   <script src="js/colorSpaces.js"></script>
   <script src="js/raster.js"></script>
+  <script src="js/transform2d.js"></script>
   <script src="js/shapes.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/colorPicker.js"></script>
@@ -592,6 +786,8 @@
   <script src="js/shapeForm.js"></script>
   <script src="js/structuringElementEditor.js"></script>
   <script src="js/keystrokePanel.js"></script>
+  <script src="js/fingerprintPanel.js"></script>
+  <script src="js/colorRegionsPanel.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

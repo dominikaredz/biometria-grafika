@@ -20,6 +20,11 @@ Spis treści:
    - [keystroke.js](#416-keystrokejs--próbki-i-wektory-cech)
    - [classifiers.js](#417-classifiersjs--metryki-klasyfikatory-leave-one-out)
    - [keystrokePanel.js](#418-keystrokepaneljs--interfejs-klasyfikacji)
+   - [skeleton.js](#419-skeletonjs--szkieletyzacja)
+   - [fingerprint.js](#420-fingerprintjs--minucje-i-porównanie-odcisków)
+   - [fingerprintPanel.js](#421-fingerprintpaneljs--panel-odciski)
+   - [transform2d.js](#422-transform2djs--macierze-we-współrzędnych-jednorodnych)
+   - [colorRegions.js i colorRegionsPanel.js](#423-colorregionsjs-i-colorregionspaneljs--udział-koloru-w-obrazie)
    - [colorSpaces.js](#44-colorspacesjs--przeliczanie-kolorów)
    - [raster.js](#45-rasterjs--rysowanie-linii-okręgów-i-prostokątów)
    - [shapes.js](#46-shapesjs--kształty-jako-obiekty)
@@ -46,7 +51,8 @@ Aplikacja działa w przeglądarce i składa się z trzech rodzajów plików:
 
 Układ ekranu: u góry pasek z operacjami na pliku i historią, po lewej
 pionowy pasek **zakładek** (Biometria: Progowanie, Metody, Histogram, Korekta,
-Splot, Efekty, Klasyfikacja; Grafika: Kolor, Kształty, Filtry, Morfologia),
+Splot, Efekty, Klasyfikacja, Odciski; Grafika: Kolor, Kształty, Filtry, Morfologia,
+Przekształć, Tereny),
 obok panel wybranej zakładki z **histogramem przypiętym na dole**, a w środku
 obraz. Motyw jest ciemny.
 
@@ -231,8 +237,9 @@ To, co widać na ekranie, składa się z dwóch warstw:
 
 1. **Obraz** (`state.current`) – zdjęcie lub pusta kanwa. Na nim działają
    operacje z biometrii (binaryzacja, histogram, jasność…).
-2. **Kształty** (`state.shapes`) – lista linii, prostokątów i okręgów
-   „unoszących się” nad obrazem. Można je zaznaczać i edytować.
+2. **Kształty** (`state.shapes`) – lista linii, prostokątów, okręgów, krzywych
+   Béziera i wielokątów „unoszących się” nad obrazem. Można je zaznaczać,
+   edytować, przesuwać, obracać, skalować, zapisać do pliku i wczytać.
 
 Przy każdym odświeżeniu program robi **kopię obrazu**, rysuje na niej kształty
 i wyświetla wynik. Oryginalny obraz pozostaje nietknięty.
@@ -266,10 +273,12 @@ W `index.html` skrypty są wczytywane w tej kolejności:
 
 1. `imageIO.js`, `imageProcessing.js`, `histogram.js` – biometria,
 2. `filters.js`, `thresholding.js`, `convolution.js` – filtry, morfologia,
-   metody binaryzacji i splot; `keystroke.js`, `classifiers.js` – klasyfikacja,
-3. `colorSpaces.js`, `raster.js`, `shapes.js` – algorytmy grafiki,
+   metody binaryzacji i splot; `keystroke.js`, `classifiers.js` – klasyfikacja;
+   `skeleton.js`, `fingerprint.js` – odciski palców; `colorRegions.js` – udział koloru,
+3. `colorSpaces.js`, `raster.js`, `transform2d.js`, `shapes.js` – algorytmy grafiki,
 4. `ui.js`, `colorPicker.js`, `drawingTool.js`, `shapeForm.js`,
-   `structuringElementEditor.js`, `keystrokePanel.js` – interfejs,
+   `structuringElementEditor.js`, `keystrokePanel.js`, `fingerprintPanel.js`,
+   `colorRegionsPanel.js` – interfejs,
 5. `main.js` – na końcu, bo korzysta ze wszystkich poprzednich.
 
 Używamy zwykłych `<script src>`, a nie „modułów ES”, bo moduły nie działają
@@ -706,7 +715,16 @@ przesunąć. Dlatego pamiętamy **opis** kształtu, np.:
 { type: 'line',   x1: 10, y1: 20, x2: 200, y2: 80, color: {r:255,g:0,b:0}, width: 2 }
 { type: 'rect',   x: 50, y: 50, w: 100, h: 60, color: {...}, width: 1 }
 { type: 'circle', cx: 300, cy: 200, r: 40, color: {...}, width: 3 }
+{ type: 'bezier',  points: [{x:50,y:300}, {x:150,y:100}, {x:300,y:300}], color: {...}, width: 2 }
+{ type: 'polygon', points: [{x:100,y:100}, {x:200,y:80}, {x:180,y:200}], color: {...}, width: 2 }
 ```
+
+Krzywa Béziera i wielokąt (Grafika 3 i 4) to kształty **oparte na liście
+punktów** (`pointBased` w `TYPES`): liczba punktów jest zmienna (Bézier stopnia
+n ma n + 1 punktów kontrolnych, wielokąt ≥ 3 wierzchołki, najwyżej
+`MAX_POINTS = 50`). Ich współrzędne mogą być ułamkowe (zaokrąglane do 0,01) –
+po obrocie o 30° wierzchołek rzadko trafia w całkowity piksel, a zaokrąglanie
+przy każdym obrocie kumulowałoby błąd.
 
 a piksele generujemy przy każdym odświeżeniu.
 
@@ -734,6 +752,17 @@ na liczbę całkowitą w dozwolonym zakresie (puste/niepoprawne → 0).
   (żeby `w` i `h` były zawsze dodatnie); dla okręgu bierze wartość bezwzględną
   promienia.
 
+#### `fields(type, count)` i `pointCount(shape)`
+
+`fields` zwraca listę pól formularza dla typu; dla Béziera i wielokąta – pola
+x, y dla każdego z `count` punktów (P₀…Pₙ). `pointCount` – ile punktów ma
+kształt (dla zwykłych typów 2).
+
+#### `fromPointList(type, points, style)`
+
+Tworzy krzywą / wielokąt z listy punktów `[{x, y}, …]` (z kliknięć myszą albo
+po przekształceniu macierzą).
+
 #### `fromPoints(type, a, b, style)`
 
 Tworzy kształt z **dwóch kliknięć** myszą:
@@ -745,28 +774,68 @@ Tworzy kształt z **dwóch kliknięć** myszą:
 #### `params(shape)`
 
 Wyciąga z kształtu same parametry geometryczne (bez koloru i grubości) –
-do wpisania w pola tekstowe.
+do wpisania w pola tekstowe. Dla krzywej i wielokąta: `x0, y0, x1, y1, …`.
 
 #### `defaultParams(type, W, H)`
 
 Domyślne wartości nowego kształtu dopasowane do obrazu W×H, np. okrąg na
-środku z promieniem 1/4 krótszego boku.
+środku z promieniem 1/4 krótszego boku. Dla krzywej Béziera (`count` punktów)
+– „fala” przez szerokość obrazu, dla wielokąta – wielokąt foremny.
 
 #### `withParams(shape, p)` i `withStyle(shape, style)`
 
 Nowy kształt z innymi parametrami (ten sam kolor) / z innym stylem
 (te same parametry).
 
+#### `bezierPoint(points, t)` – punkt krzywej (algorytm de Casteljau)
+
+- **Wejście:** punkty kontrolne P₀…Pₙ i parametr t ∈ [0, 1].
+- **Wyjście:** punkt krzywej B(t).
+- **Jak działa:** kopiuje punkty, a potem n razy zastępuje każdy odcinek
+  łamanej punktem dzielącym go w proporcji t : (1 − t)
+  (`P'ᵢ = (1 − t)·Pᵢ + t·Pᵢ₊₁`). Z n + 1 punktów zostaje n, potem n − 1…
+  aż jeden – to B(t). Koszt O(n²) na punkt.
+- **Dlaczego nie wzór Bernsteina** `Σ C(n,i)·tⁱ·(1−t)ⁿ⁻ⁱ·Pᵢ`: wynik jest ten sam
+  (sprawdza to test), ale de Casteljau używa tylko średnich ważonych –
+  nie liczy dużych współczynników dwumianowych i potęg, więc jest stabilny
+  numerycznie dla każdego stopnia. To ten sam algorytm, którego używają
+  programy graficzne.
+
+#### `bezierPolyline(points)` – krzywa jako łamana
+
+Liczy B(t) dla `s + 1` równych kroków t. Liczba odcinków `s` zależy od
+długości łamanej kontrolnej (ok. 1 odcinek na 3 piksele, od 16 do 3000), więc
+mała krzywa nie marnuje czasu, a duża jest gładka. Łamaną rysujemy potem
+Bresenhamem (`drawPolyline`).
+
 #### `translate(shape, dx, dy)` – przesunięcie
 
-Dodaje `dx` do wszystkich współrzędnych x i `dy` do wszystkich y.
+Przesunięcie o wektor – wywołuje `transform` z macierzą przesunięcia.
+
+#### `transform(shape, M)` – przekształcenie macierzą 3×3
+
+- **Wejście:** kształt i macierz z `transform2d.js`.
+- **Jak działa:**
+  - linia, krzywa, wielokąt – każdy punkt mnożony przez macierz,
+  - prostokąt – jeśli macierz nie obraca (tylko przesunięcie / skala),
+    przekształca rogi i zostaje prostokątem; jeśli obraca – staje się
+    **wielokątem** o 4 wierzchołkach (obrócony prostokąt nie ma już boków
+    równoległych do osi, a model `x, y, w, h` tego nie opisze),
+  - okrąg – przekształca środek, a promień mnoży przez `√|det M|`
+    (o tyle skala zmienia długości).
+
+#### `center(shape)`
+
+Środek figury – domyślny punkt obrotu i skalowania: średnia wierzchołków,
+środek prostokąta, środek okręgu.
 
 #### `getHandles(shape)` – uchwyty
 
 Zwraca listę punktów, za które można chwycić myszą:
 - linia: oba końce (`p1`, `p2`),
 - prostokąt: cztery rogi (`nw`, `ne`, `se`, `sw` – jak strony świata),
-- okrąg: cztery punkty na obwodzie (`n`, `e`, `s`, `w`).
+- okrąg: cztery punkty na obwodzie (`n`, `e`, `s`, `w`),
+- krzywa Béziera / wielokąt: każdy punkt kontrolny / wierzchołek (`p0`, `p1`…).
 
 #### `handleAt(shape, x, y, tol)`
 
@@ -781,7 +850,9 @@ zwraca jego nazwę albo `null`.
   - linia: przesuwa wybrany koniec do pozycji myszy,
   - prostokąt: róg **przeciwległy** do chwyconego zostaje w miejscu
     („kotwica”), a prostokąt rozpina się między kotwicą a myszą,
-  - okrąg: nowy promień = odległość myszy od środka.
+  - okrąg: nowy promień = odległość myszy od środka,
+  - krzywa / wielokąt: przesuwa chwycony punkt; krzywa przeliczana jest przy
+    każdym ruchu myszy (podgląd w czasie rzeczywistym).
 - **Dlaczego od kształtu początkowego:** liczenie zawsze od tego samego punktu
   startowego sprawia, że błędy zaokrągleń się nie sumują.
 
@@ -796,7 +867,9 @@ zostać na odcinku, i liczymy odległość.
 Odległość punktu od **obrysu** kształtu:
 - linia – od odcinka,
 - prostokąt – najmniejsza z odległości od czterech boków,
-- okrąg – `|odległość od środka − promień|`.
+- okrąg – `|odległość od środka − promień|`,
+- krzywa – od łamanej przybliżającej krzywą, wielokąt – od łamanej zamkniętej
+  (`distanceToPolyline`).
 
 #### `hitTest(shape, x, y, tol)`
 
@@ -811,7 +884,9 @@ nie zapisywać w historii „przesunięcia o 0”.
 #### `draw(shape, img)`
 
 Wybiera właściwą funkcję z `raster.js` (linia / prostokąt / okrąg) i rysuje
-kształt w obrazie.
+kształt w obrazie. Krzywa i wielokąt to łamane rysowane odcinkami Bresenhama
+(`drawPolyline`; wielokąt – z odcinkiem zamykającym ostatni wierzchołek
+z pierwszym).
 
 #### `composite(base, shapes)` – nałożenie kształtów na obraz
 
@@ -820,6 +895,16 @@ kształt w obrazie.
 - **Jak działa:** kopiuje cały bufor pikseli (`new Uint8ClampedArray(...)` –
   jedna szybka operacja), a potem rysuje na kopii każdy kształt po kolei.
   Obraz bazowy pozostaje nietknięty.
+
+#### `serialize(shapes, width, height)` i `deserialize(text)` – zapis i odczyt
+
+- `serialize` zamienia listę kształtów na tekst JSON:
+  `{ "format": "bioeditor-shapes", "version": 1, "width", "height", "shapes": [...] }`.
+- `deserialize` czyta taki tekst i zwraca `{ shapes, width, height }`.
+  Plik traktuje jako **niezaufany**: każdy kształt przechodzi przez `create`
+  (nieznany typ jest pomijany, liczby są przycinane do dozwolonego zakresu),
+  a zły plik daje wyjątek z komunikatem po polsku („Plik nie jest poprawnym
+  JSON-em.”, „To nie jest plik z figurami edytora.”).
 
 ---
 
@@ -834,7 +919,8 @@ jest dokładnie jeden (np. R | G | B | Średnia).
 - Każdemu przyciskowi podpina kliknięcie: kliknięty dostaje klasę `active`
   (niebieskie tło), pozostałe ją tracą; potem wywołuje `onChange(wartość)`.
 - Wartość przycisku pochodzi z atrybutu HTML `data-value`.
-- Zwraca obiekt z polem `value` – zawsze aktualnie wybrana wartość.
+- Zwraca obiekt z polem `value` – zawsze aktualnie wybrana wartość – i funkcją
+  `select(wartość)` do przełączania z kodu (np. tryb przekształcenia).
 
 #### `createTabs(tablist, root, { storageKey, onChange })`
 
@@ -940,9 +1026,11 @@ zmiany. Sam pamięta tylko stan „w trakcie”:
 
 | Zmienna | Znaczenie |
 |---------|-----------|
-| `tool` | wybrane narzędzie: `'select'`, `'line'`, `'rect'`, `'circle'` |
+| `tool` | wybrane narzędzie: `'select'`, `'line'`, `'rect'`, `'circle'`, `'bezier'`, `'polygon'` |
 | `selected` | numer zaznaczonego kształtu (−1 = brak) |
-| `pending` | pierwszy kliknięty punkt rysowanego kształtu |
+| `pending` | lista klikniętych już punktów rysowanego kształtu |
+| `transformMode` | co robi przeciąganie figury: `'move'`, `'rotate'`, `'scale'`, `'pivot'` (Grafika 4) |
+| `pivot` | punkt odniesienia obrotu / skalowania `{x, y}` albo `null` |
 | `preview` | podgląd rysowanego kształtu (podąża za myszą) |
 | `drag` | trwające przeciąganie: co, od którego punktu, kształt początkowy |
 
@@ -957,8 +1045,10 @@ niebieska ramka i białe wnętrze.
 
 `hooks` to „telefony” do `main.js`: `getShapes` (daj listę kształtów),
 `getStyle` (daj kolor i grubość), `isEnabled` (czy jest obraz),
-`requestRender` (odśwież ekran), `onCommit` (zapisz zmianę),
-`onSelectionChange` (zaznaczenie się zmieniło). Wewnątrz:
+`requestRender` (odśwież ekran), `onCommit` (zapisz zmianę; dostaje też
+macierz przekształcenia, żeby pokazać ją w panelu), `onSelectionChange`
+(zaznaczenie się zmieniło), `getBezierDegree` (stopień krzywej z pola),
+`onPivotChange` (punkt odniesienia się zmienił). Wewnątrz:
 
 - `scale()` – ile pikseli obrazu przypada na piksel ekranu (kanwa może być
   pomniejszona/powiększona).
@@ -974,21 +1064,41 @@ niebieska ramka i białe wnętrze.
   kształtu i znacznik pierwszego kliknięcia (nie trafiają do zapisu PNG).
 - `commit(shapes, select, label)` – przekazuje nową listę kształtów do `main.js`.
 - `deleteSelected()` – usuwa zaznaczony kształt (nowa lista bez niego).
-- `finishShape(p)` – kończy rysowanie: tworzy kształt z punktu `pending`
-  i `p`, dokleja go do listy i zgłasza zmianę.
+- `pointsNeeded()` – ile kliknięć potrzeba: 2 dla linii / prostokąta / okręgu,
+  stopień + 1 dla krzywej Béziera, „bez limitu” dla wielokąta.
+- `addPoint(p)` – dodaje kliknięty punkt do `pending`; gdy to ostatni potrzebny
+  punkt – kończy kształt. Dla wielokąta kliknięcie w pierwszy wierzchołek
+  zamyka figurę.
+- `finishPending()` – kończy rysowanie: usuwa powtórzone punkty (dwuklik
+  dodaje ten sam punkt dwa razy), tworzy kształt (`fromPoints` albo
+  `fromPointList`), dokleja go do listy i zgłasza zmianę. Wołana też
+  z `main.js` po Enterze i przy dwukliku (zamknięcie wielokąta).
+- `buildPreview()` – podgląd rysowanej figury z dotychczasowych punktów
+  i pozycji kursora; dla krzywej widać też niebieską łamaną kontrolną.
+- `setTransformMode(mode)`, `setPivot(p)`, `setShowPivot(on)` – tryb
+  przeciągania i punkt odniesienia (różowy znacznik na obrazie).
 - `startSelectDrag(p)` – narzędzie „Zaznacz” po wciśnięciu myszy:
-  1. trafiono w uchwyt zaznaczonego kształtu → zaczyna zmianę rozmiaru,
+  0. tryb „Punkt” → kliknięcie ustawia punkt odniesienia,
+  1. trafiono w uchwyt zaznaczonego kształtu (tryb „Przesuń”) → zaczyna zmianę
+     kształtu,
   2. trafiono w obrys jakiegoś kształtu (szuka od ostatniego, bo ten leży
-     na wierzchu) → zaznacza go i zaczyna przesuwanie,
+     na wierzchu) → zaznacza go i zaczyna przesuwanie / obrót / skalowanie
+     (dla obrotu i skali bez ustawionego punktu odniesienia bierze środek figury),
   3. puste miejsce → odznacza.
+- `dragTransform(d, p)` – przekształcenie podczas przeciągania, zawsze
+  liczone od figury **z początku przeciągania** (błędy się nie kumulują):
+  - przesunięcie: macierz `T(kursor − start)`,
+  - obrót: kąt = `atan2(kursor − P) − atan2(start − P)` (P – punkt odniesienia),
+    macierz `T(P)·R(kąt)·T(−P)`,
+  - skalowanie: k = `|kursor − P| / |start − P|`, macierz `T(P)·S(k)·T(−P)`.
 - `updateCursor(p)` – zmienia kursor: krzyżyk nad uchwytem, strzałki „przesuń”
   nad obrysem.
 
 **Zdarzenia myszy:**
 
 - `pointerdown` (wciśnięcie): w trybie „Zaznacz” → `startSelectDrag`;
-  w trybie rysowania pierwsze kliknięcie zapamiętuje punkt i tworzy podgląd,
-  drugie kończy kształt.
+  w trybie rysowania → `addPoint` (kolejny punkt; ostatni kończy kształt).
+- `dblclick` – kończy wielokąt.
 - `pointermove` (ruch): podczas przeciągania liczy nowy kształt
   (`translate` albo `dragHandle`) i odświeża; podczas rysowania aktualizuje
   podgląd; w pozostałych przypadkach zmienia kursor.
@@ -1012,12 +1122,17 @@ Moduł: `BioEditor.ShapeForm`. Formularz ma dwa tryby:
 `handlers` to funkcje z `main.js`: `onAdd`, `onApply`, `onRestyle`, `onDelete`.
 Wewnątrz:
 
-- `buildFields(nextType)` – buduje pola (etykieta + pole liczbowe) na
-  podstawie `Shapes.TYPES` – nowy typ kształtu nie wymaga zmian w HTML.
+- `buildFields(type, count)` – buduje pola (etykieta + pole liczbowe) na
+  podstawie `Shapes.fields` – nowy typ kształtu nie wymaga zmian w HTML. Dla
+  krzywej i wielokąta jeden wiersz na punkt: „P₀ x [ ] y [ ]” (klasa
+  `point-grid`). Pola są budowane od nowa tylko, gdy zmieni się typ albo liczba
+  punktów (klucz `typ:liczba`) – inaczej tylko podmienia wartości.
 - `show(view, hint)` – pokazuje formularz dla danego typu i wartości albo
   (gdy `view` = `null`) samą podpowiedź. Wartości wpisane ręcznie dla nowego
   kształtu zostają, dopóki użytkownik nie zmieni typu ani nie zaznaczy obiektu.
-  Ustawia tytuł („Nowy: okrąg” / „Zaznaczony: okrąg”) i widoczność przycisków.
+  Ustawia tytuł („Nowy: okrąg” / „Zaznaczony: krzywa béziera stopnia 3” /
+  „… wielokąt (5 wierzchołki)”) i widoczność przycisków. `view.count` to liczba
+  punktów.
 - `read()` – odczytuje pola; niepoprawne (puste, nie-liczba) podświetla na
   czerwono i zwraca `null`.
 - `submit(apply)` – odczytuje pola i wywołuje `onApply` (zmień zaznaczony)
@@ -1060,6 +1175,15 @@ moduły, trzyma stan dokumentu i obsługuje przyciski.
   w obszarze roboczym: w zakładce „Klasyfikacja” tabele wyników zamiast obrazu.
 - `KeystrokePanel.create(...)` – panel klasyfikacji; dostaje elementy strony
   i funkcję do pisania na pasku statusu.
+- `fingerprintPanel`, `regionsPanel` – panele „Odciski” i „Tereny”
+  (`FingerprintPanel.create`, `ColorRegionsPanel.create`); dostają
+  `getImage` (bieżący obraz), `applyOperation` (operacje na obrazie idą przez
+  wspólny schemat z historią) i `setStatus`. `updateControls` woła ich
+  `update(czyJestObraz)`.
+- `TRANSFORM_HINTS` – podpowiedzi dla trybów Przesuń / Obróć / Skaluj / Punkt.
+- `showWorkspaceFor(zakładka)` – w „Klasyfikacji” tabele zamiast obrazu;
+  w „Przekształć” włącza narzędzie Zaznacz, tryb z przełącznika i pokazuje
+  punkt odniesienia; w pozostałych zakładkach wraca do zwykłego przesuwania.
 - `colorPicker`, `drawing`, `shapeForm` – utworzone panele i narzędzia.
 
 #### Funkcje
@@ -1086,6 +1210,20 @@ moduły, trzyma stan dokumentu i obsługuje przyciski.
   i pokazuje kanwę albo napis „Otwórz obraz, aby zacząć pracę”.
 - **`syncShapeForm()`** – decyduje, co pokazać w formularzu kształtu:
   parametry zaznaczonego, domyślne dla nowego, albo podpowiedź.
+- **`showTransformInfo(shape)`, `showPivotFields()`** – opis zaznaczonej
+  figury i współrzędne punktu odniesienia w panelu „Przekształć”.
+- **`showMatrix(M, opis)`** – wypisuje macierz 3×3 ostatniego przekształcenia
+  (z pól albo z myszy).
+- **`transformSelected(M, opis)`** – przekształca zaznaczoną figurę macierzą
+  (`Shapes.transform`) i zapisuje w historii.
+- **`readField(input)`** – liczba z pola (|v| ≤ 100000) albo `null`
+  i czerwone pole.
+- **`currentPivot()`** – punkt odniesienia; gdy nie ustawiony – środek
+  zaznaczonej figury.
+- **`autosaveShapes()`** – po każdej zmianie figur zapisuje je (JSON)
+  w `localStorage` pod kluczem `bioEditor.shapes`.
+- **`loadShapesText(text, źródło)`** – `Shapes.deserialize` + `commitShapes`;
+  bez otwartego obrazu najpierw tworzy pustą kanwę zapisanego rozmiaru.
 - **`describe(extra)`** – tekst paska statusu: nazwa, rozmiar, liczba kształtów
   i opis ostatniej akcji.
 - **`clearPreview()`** – porzuca podgląd jasności/kontrastu i zeruje suwaki.
@@ -1150,6 +1288,14 @@ moduły, trzyma stan dokumentu i obsługuje przyciski.
 | „Zastosuj” – Sobel | `Filters.sobel` w trybie \|G\|, Gx albo Gy |
 | „Dylatacja”, „Erozja”, „Otwarcie”, „Zamknięcie” | `Filters.morphology` z elementem z edytora |
 | „Skala logarytmiczna” | przerysowuje histogram |
+| „Ustaw punkt” / „Środek figury” (Przekształć) | punkt odniesienia z pól / środek zaznaczonej figury |
+| „Przesuń” (Przesunięcie o wektor) | `Transform2D.translation(dx, dy)` → `transformSelected` |
+| „Obróć” | `Transform2D.rotationAbout(P, kąt)` → `transformSelected` |
+| „Skaluj” | `Transform2D.scalingAbout(P, k)` → `transformSelected` |
+| „Zapisz (JSON)” | `Shapes.serialize` → pobranie pliku `nazwa_figury.json` |
+| „Wczytaj…” (zapis i odczyt figur) | wybór pliku → `loadShapesText` |
+| „Przywróć figury z poprzedniej sesji” | tekst z `localStorage` → `loadShapesText` |
+| klawisz Enter (podczas rysowania wielokąta) | `finishPending` – zamyka wielokąt |
 | klawisz Esc | przerywa rysowanie / odznacza kształt |
 | klawisz Delete / Backspace | usuwa zaznaczony kształt |
 
@@ -1767,6 +1913,311 @@ wyników w obszarze roboczym.
 
 ---
 
+### 4.19. `skeleton.js` – szkieletyzacja
+
+Moduł: `BioEditor.Skeleton`. Biometria, zadanie 6. Bez DOM.
+
+**Co to jest szkielet?** Linia środkowa obiektu o grubości **1 piksela**,
+zachowująca jego kształt i spójność (jeden obiekt → jeden szkielet, bez
+przerw). Z grubych linii papilarnych zostają cienkie linie, na których łatwo
+policzyć zakończenia i rozwidlenia.
+
+**Wspólna idea algorytmów:** wielokrotnie „obieramy” obiekt z pikseli
+brzegowych, ale tylko takich, których usunięcie (a) nie przerwie obiektu,
+(b) nie skróci końca linii. Pętla kończy się, gdy w całym przebiegu nic nie
+usunięto. Algorytmy różnią się tylko regułą „czy wolno usunąć ten piksel”.
+
+Dane: `Uint8Array` o długości W·H, 1 = obiekt, 0 = tło. Funkcje zwracają
+**nową** tablicę. Sąsiedzi piksela P1:
+
+```
+P9 P2 P3
+P8 P1 P4
+P7 P6 P5
+```
+
+#### `neighbours(b, W, H, x, y)`
+
+Zwraca `[P2, P3, …, P9]` – sąsiadów od góry zgodnie z ruchem wskazówek zegara.
+Poza obrazem = tło. Używa jej też Crossing Number.
+
+#### `zhangSuen(bin, W, H)` – Zhang-Suen (1984)
+
+Algorytm **równoległy**: w jednym podkroku najpierw zbieramy wszystkie piksele
+do usunięcia, a dopiero potem je zerujemy (decyzje zapadają na tym samym
+„zdjęciu” obrazu). Piksel usuwamy, gdy:
+- `2 ≤ B ≤ 6` – B to liczba sąsiadów-obiektów (B = 1 to koniec linii –
+  zostawiamy; B > 6 – piksel jest wewnątrz obiektu),
+- `A = 1` – A to liczba przejść 0 → 1 przy obchodzeniu P2…P9…P2; A = 1
+  znaczy, że sąsiedzi tworzą jeden spójny łuk, więc usunięcie P1 niczego nie
+  rozspójni,
+- podkrok 1: `P2·P4·P6 = 0` i `P4·P6·P8 = 0` (zdejmujemy brzeg
+  południowo-wschodni), podkrok 2: `P2·P4·P8 = 0` i `P2·P6·P8 = 0`
+  (północno-zachodni).
+
+Dwa podkroki o „przeciwnych” warunkach sprawiają, że obiekt cienieje z obu
+stron po równo i szkielet leży pośrodku.
+
+#### `guoHall(bin, W, H)` – Guo-Hall (1989)
+
+Też równoległy i dwupodkrokowy, ale z innym warunkiem, który daje cieńsze
+linie po skosie (Zhang-Suen zostawia czasem „schodki” grubości 2):
+- `C(P1) = 1` – liczba 8-spójnych składowych wśród sąsiadów (nie rozspójnimy),
+- `2 ≤ N ≤ 3`, gdzie `N = min(N1, N2)` liczone z par sąsiadów – P1 leży na
+  brzegu i nie jest końcem linii,
+- `m = 0`, gdzie m to warunek kierunku zależny od podkroku.
+
+#### `k3m(bin, W, H)` – K3M (Saeed i in., 2010) – algorytm dodatkowy
+
+Algorytm **sekwencyjny** oparty na tablicach. Każdy piksel ma **wagę
+sąsiedztwa** – sumę potęg dwójki za sąsiadów-obiekty:
+
+```
+128   1   2
+ 64   ·   4
+ 32  16   8
+```
+
+Waga (0–255) jednoznacznie opisuje układ sąsiadów, więc „czy wolno usunąć”
+to odczyt z gotowej listy wag (LUT). Jedna iteracja:
+- faza 0: zaznacz piksele brzegowe (waga w liście A0),
+- fazy 1–5: kolejno usuwaj brzegowe piksele mające 3, 3–4, 3–5, 3–6, 3–7
+  sąsiadów ułożonych w ciągły łuk (listy A1…A5); usuwanie od razu zmienia
+  obraz (sekwencyjnie), dlatego sprawdzamy wagę na bieżąco,
+- powtarzaj, dopóki coś się zmienia; na końcu faza A1pix ścienia miejsca
+  o grubości 2 do 1 piksela.
+
+#### `ALGORITHMS`, `skeletonize(bin, W, H, algorytm)`
+
+Rejestr algorytmów (`zhangSuen`, `guoHall`, `k3m` z nazwą do listy w panelu)
+i funkcja wybierająca algorytm po nazwie.
+
+**Złożoność:** każda iteracja to przejście po całym obrazie, a iteracji jest
+tyle, ile wynosi połowa grubości najgrubszej linii (dla odcisku – kilka).
+Odcisk 256×320: 16–75 ms.
+
+---
+
+### 4.20. `fingerprint.js` – minucje i porównanie odcisków
+
+Moduł: `BioEditor.Fingerprint`. Biometria, zadanie 6. Bez DOM.
+
+**Minucje** to charakterystyczne punkty linii papilarnych: zakończenie linii
+i rozwidlenie. Ich położenie i kierunek są cechą, po której porównuje się
+odciski.
+
+#### `TYPES` – typy minucji
+
+| Typ | CN | Znacznik |
+|-----|----|----------|
+| `ending` – zakończenie | 1 | czerwone kółko |
+| `bifurcation` – rozwidlenie | 3 | błękitny kwadrat |
+| `crossing` – skrzyżowanie | ≥ 4 | żółty |
+| `point` – punkt (kropka, wysepka) | 0 | fioletowy |
+
+#### Przygotowanie obrazu
+
+- `toGray(src)` – szarość `(R+G+B)/3` (wspólna definicja kanału „średnia”).
+- `smooth(gray, W, H, r)` – filtr uśredniający (2r+1)×(2r+1) sumą kroczącą
+  (najpierw wiersze, potem kolumny; koszt nie zależy od r). Szum skanera daje
+  po binaryzacji „wyspy” i „dziury”, a z nich fałszywe minucje.
+- `binarize(gray, W, H, { method, window, k })` – linie papilarne są
+  **ciemne**, więc obiekt (1) to piksele ciemniejsze od progu. Domyślnie
+  Sauvola (próg lokalny z `Thresholding.localStats` – obraz całkowy), bo
+  odcisk ma nierówny docisk; opcjonalnie Otsu albo „obraz już binarny”.
+- `roiMask(gray, W, H)` – **maska odcisku**: dzieli obraz na bloki 16×16 i za
+  odcisk uznaje bloki z dużym odchyleniem jasności (są tam linie); tło jest
+  jednolite. Próg dopasowuje się do szumu: odchylenie najspokojniejszych
+  bloków (10. percentyl) to poziom szumu tła, a blok odcisku musi mieć 1,5 raza
+  więcej – ale nie więcej niż połowę odchylenia bloków z liniami (90. percentyl;
+  na wypadek odcisku bez tła) i nie mniej niż 12. Ze stałym progiem 12 szum
+  skanera ≥ 13 sprawiał, że tło „udawało” odcisk. Maska jest zwężana o 1 blok,
+  bo na brzegu odcisku linie „urywają się” sztucznie i dawałyby fałszywe
+  zakończenia.
+- `orientationField(gray, W, H, okno = 17)` – **pole kierunków** linii.
+  Gradient Sobela (gx, gy) jest prostopadły do linii, ale po dwóch stronach
+  linii ma przeciwne zwroty – zwykła średnia by się wyzerowała. Dlatego
+  uśredniamy **tensor struktury** `Gxx = Σgx², Gyy = Σgy², Gxy = Σgx·gy`
+  (iloczyny nie zależą od zwrotu) i liczymy
+  `θ = ½·atan2(2·Gxy, Gxx − Gyy) + 90°` (mod 180°). Sumy w oknach – trzy
+  obrazy całkowe, koszt O(W·H).
+
+#### `crossingNumber(skel, W, H, x, y)` – algorytm Crossing Number
+
+```
+CN = ½ · Σ_{i=1..8} |Pᵢ − Pᵢ₊₁|,   P₉ = P₁
+```
+
+Obchodzimy 8 sąsiadów dookoła i liczymy zmiany 0 ↔ 1. Każda gałąź szkieletu
+wychodząca z piksela daje dwie zmiany (wejście i wyjście), więc **CN = liczba
+gałęzi**: 0 – samotny punkt, 1 – zakończenie, 2 – zwykły punkt linii,
+3 – rozwidlenie, ≥ 4 – skrzyżowanie. Działa tylko na szkielecie (grubość 1),
+dlatego szkieletyzacja jest potrzebna.
+
+#### `extractMinutiae(skel, W, H, { mask, margin, minDistance, types, orientation })`
+
+1. CN dla każdego piksela szkieletu wewnątrz maski i z dala od brzegu obrazu.
+2. **Filtrowanie fałszywych minucji:** pary bliżej niż `minDistance` (6 px)
+   usuwamy obie. To typowe artefakty: krótka „ostroga” przy linii
+   (zakończenie + rozwidlenie), przerwa w linii (dwa zakończenia naprzeciw
+   siebie), mostek między liniami (dwa rozwidlenia).
+3. Kąt minucji = kierunek linii z pola kierunków.
+
+Zwraca listę `{ x, y, type, angle }`.
+
+#### `analyze(src, opcje)` – cały potok
+
+szarość → wygładzenie → binaryzacja → szkielet → maska → pole kierunków →
+minucje → liczby minucji każdego typu (`counts`). Zwraca wszystkie etapy
+(`gray, binary, skeleton, mask, minutiae, counts, W, H`), żeby panel mógł
+pokazać np. sam szkielet.
+
+#### `match(A, B, opcje)` – porównanie dwóch odcisków
+
+Drugi obraz tego samego palca jest **przesunięty i obrócony**, więc nie można
+porównać minucji po współrzędnych.
+
+1. **Głosowanie (uogólniona transformata Hougha).** Dla każdej pary minucji
+   tego samego typu (a z A, b z B) zakładamy, że to ten sam punkt. Wtedy obrót
+   `Δθ = θb − θa`, a przesunięcie `t = b − R(Δθ)·a`. Każda para „głosuje” na
+   swoje (Δθ, tx, ty) w siatce przedziałów (10°, 8 px). Prawdziwe
+   przekształcenie dostaje najwięcej głosów, bo zgadza się na nie wiele par,
+   a pary przypadkowe rozkładają głosy po całej siatce. Kierunek linii jest
+   znany modulo 180°, więc każda para głosuje na dwie hipotezy: Δθ i Δθ + 180°.
+2. **Parowanie.** Minucje A przekształcamy zwycięskim (Δθ, t) i łączymy
+   z najbliższą wolną minucją B tego samego typu, jeśli jest bliżej niż 12 px,
+   a kierunki różnią się o mniej niż 22,5°.
+3. **Wynik:** `podobieństwo = pary / średnia liczba minucji A i B`;
+   ≥ 0,35 → ten sam palec.
+
+Złożoność: głosowanie O(|A|·|B|), dla ~50–100 minucji to ułamki milisekundy.
+
+#### `visualize(src, result)` i `binaryToImage(bin, W, H)`
+
+`visualize` – rozjaśniony oryginał, szkielet na ciemnoszaro i kolorowe
+znaczniki minucji z kreską kierunku, rysowane własną rasteryzacją (`Raster`).
+`binaryToImage` – szkielet / obraz binarny jako czarne linie na białym tle.
+
+---
+
+### 4.21. `fingerprintPanel.js` – panel „Odciski”
+
+Moduł: `BioEditor.FingerprintPanel`.
+
+#### `create(el, { getImage, applyOperation, setStatus })`
+
+- **Ustawienia:** binaryzacja (Sauvola / Otsu / obraz już binarny),
+  wygładzenie, algorytm szkieletyzacji, minimalna odległość minucji,
+  pola wyboru typów minucji i próg podobieństwa (`options()` zbiera je
+  w obiekt opcji).
+- **„Szkieletyzuj”** – `applyOperation`: obraz zamienia się na szkielet
+  (czarne linie); można cofnąć.
+- **„Wykryj minucje”** – `applyOperation`: obraz z zaznaczonymi minucjami;
+  pod spodem tabela liczby minucji każdego typu dla odcisku A.
+- **„Wczytaj odcisk B…”** – drugi obraz wczytany do pamięci panelu (nie
+  zastępuje obrazu w edytorze); podgląd B z minucjami w małej kanwie.
+- **„Porównaj A z B”** – `analyze` dla obu, `match`, tabela liczby minucji
+  A i B obok siebie, werdykt ✔ / ✘, podobieństwo w %, liczba par i wykryty obrót.
+- `update(hasImage)` – włącza / wyłącza przyciski zależnie od tego, czy jest
+  obraz A i odcisk B.
+
+Tabele budowane są przez `document.createElement` + `textContent` (bez
+wstawiania HTML).
+
+---
+
+### 4.22. `transform2d.js` – macierze we współrzędnych jednorodnych
+
+Moduł: `BioEditor.Transform2D`. Grafika, zadanie 4. Bez DOM.
+
+**Po co trzecia współrzędna?** Obrót i skalowanie to mnożenie przez macierz
+2×2, ale przesunięcie (`x + tx`) już nie – to dodawanie. Jeśli punkt (x, y)
+zapiszemy jako `[x, y, 1]`, to przesunięcie też staje się mnożeniem przez
+macierz 3×3:
+
+```
+⎡x'⎤   ⎡1 0 tx⎤ ⎡x⎤
+⎢y'⎥ = ⎢0 1 ty⎥ ⎢y⎥   →  x' = x + tx,  y' = y + ty
+⎣1 ⎦   ⎣0 0 1 ⎦ ⎣1⎦
+```
+
+Wtedy **każde złożenie** przekształceń to jedna macierz (iloczyn). Macierz
+trzymamy jako tablicę 9 liczb wierszami `[a, b, c, d, e, f, 0, 0, 1]`
+(w C# byłoby to jak `double[9]` albo `Matrix3x2` z `System.Numerics`).
+
+| Funkcja | Co zwraca |
+|---------|-----------|
+| `identity()` | macierz jednostkowa |
+| `translation(tx, ty)` | przesunięcie |
+| `rotation(θ)` | obrót wokół (0, 0); oś y ekranu rośnie w dół, więc dodatni kąt obraca zgodnie z ruchem wskazówek zegara |
+| `scaling(sx, sy = sx)` | skalowanie wokół (0, 0) |
+| `multiply(A, B)` | A · B (najpierw działa B) |
+| `compose(M1, M2, …)` | M1 · M2 · … (działa od prawej) |
+| `about(px, py, M)` | `T(P) · M · T(−P)` – przekształcenie względem punktu P |
+| `rotationAbout`, `scalingAbout` | obrót / skala względem punktu |
+| `apply(M, {x, y})` | przekształcony punkt |
+| `hasRotation(M)` | czy macierz obraca (prostokąt przestaje być osiowy) |
+| `lengthScale(M)` | `√|det M|` – o ile zmieniają się długości (promień okręgu) |
+
+**Obrót wokół punktu P** czytamy od prawej: przesuń P do początku układu,
+obróć, przesuń z powrotem. Przykład: obrót o 90° wokół (636, 256) daje
+macierz `[0 −1 892; 1 0 −380; 0 0 1]`.
+
+---
+
+### 4.23. `colorRegions.js` i `colorRegionsPanel.js` – udział koloru w obrazie
+
+Moduły: `BioEditor.ColorRegions` (bez DOM) i `BioEditor.ColorRegionsPanel`.
+Grafika, zadanie 5.
+
+#### `PRESETS` – gotowe warianty
+
+| Klucz | Co liczy | Warunek |
+|-------|----------|---------|
+| `green` | tereny zielone (domyślny) | H 65°–170°, S ≥ 15%, V ≥ 10% |
+| `greenExg` | zieleń wskaźnikiem ExG | ExG > 0,1 |
+| `water` | woda | H 180°–250° |
+| `red` | czerwień | H 340°–20° (przez 0°) |
+| `yellow` | żółty | H 40°–65° |
+| `bright` | jasna zabudowa | S ≤ 20%, V ≥ 75% |
+
+#### `analyze(src, p)` – klasyfikacja pikseli
+
+- **Wejście:** obraz i parametry: `method` (`'hsv'` albo `'exg'`), zakresy
+  `hMin, hMax, sMin, sMax, vMin, vMax`, próg `exg`, `smoothing` (promień
+  wygładzenia).
+- **Wyjście:** `{ count, total, percent, mask }` – liczba pikseli w klasie,
+  liczba pikseli obrazu (bez całkowicie przezroczystych), procent i maska.
+- **Dlaczego HSV:** w RGB ciemna i jasna zieleń to zupełnie różne liczby,
+  a w HSV kolor opisuje jedna liczba – odcień H (kąt na kole barw). Nasycenie
+  S odrzuca szarości (asfalt, beton), w których odcień nic nie znaczy,
+  a jasność V – czarne cienie.
+- **ExG** = `(2G − R − B) / (R + G + B)` – wskaźnik roślinności liczony na
+  współrzędnych chromatycznych (niezależnych od jasności).
+- **Zakres przez 0°:** gdy `hMin > hMax` (np. 340°–20°), warunek to
+  `H ≥ hMin lub H ≤ hMax`.
+- **Wydajność:** jedna pętla; najpierw tanie testy V i S (max, min), a odcień
+  liczony tylko dla pikseli, które je przeszły. Wygładzenie (`Filters.meanFilter`,
+  suma krocząca) usuwa szum matrycy, przez który szary piksel przypadkowo
+  dostaje „zielony” odcień. 12 Mpx ≈ 0,2 s bez wygładzenia.
+
+#### `visualize(src, mask)`
+
+Piksele z klasy w oryginalnym kolorze, reszta szara i przyciemniona – od razu
+widać, co zostało policzone.
+
+#### Panel „Tereny” (`ColorRegionsPanel.create(el, { getImage, applyOperation, setStatus })`)
+
+- lista wariantów (`loadPreset` wpisuje ich zakresy do pól) i „Własne
+  ustawienia (HSV)”; ręczna zmiana pola przełącza listę na tę pozycję,
+- metoda HSV / ExG (`showFields` pokazuje właściwe pola), pasek odcieni
+  jako ściąga do wpisywania zakresu H,
+- **„Oblicz”** – `analyze` i duży wynik w % + liczba pikseli i czas,
+- **„Pokaż na obrazie”** – `applyOperation` z `visualize` (można cofnąć);
+  wynik w panelu też się odświeża.
+
+---
+
 ## 5. Scenariusze: co się dzieje po kliknięciu
 
 ### 5.1. Wczytanie zdjęcia
@@ -1890,10 +2341,60 @@ wyników w obszarze roboczym.
 4. Tabele z wynikami i karta „Najlepszy wynik: …% – k-NN, k = …, metryka …,
    cechy: …”.
 
+### 5.14. Porównanie dwóch odcisków palca
+
+1. Otwórz obraz odcisku (A) → zakładka „Odciski”.
+2. „Wykryj minucje” → `Fingerprint.analyze` (szarość → wygładzenie →
+   Sauvola → szkielet → maska → pole kierunków → Crossing Number) →
+   `visualize` → obraz z kolorowymi znacznikami, tabela liczby minucji.
+3. „Wczytaj odcisk B…” → drugi obraz w podglądzie panelu.
+4. „Porównaj A z B” → `analyze` dla A i B → `match` (głosowanie na obrót
+   i przesunięcie, parowanie) → tabela A | B, werdykt „✔ ten sam palec”
+   i podobieństwo, np. 72%.
+
+### 5.15. Krzywa Béziera stopnia 3 myszą i jej edycja
+
+1. Zakładka „Kształty” → „Bézier”, stopień 3.
+2. Cztery kliknięcia → po każdym `addPoint`; podgląd pokazuje łamaną
+   kontrolną i krzywą do kursora. Czwarte kliknięcie → `finishPending` →
+   `Shapes.fromPointList('bezier', …)` → `commitShapes`.
+3. Narzędzie „Zaznacz” → klik w krzywą → uchwyty P₀…P₃ i pola tekstowe.
+4. Przeciąganie uchwytu → przy każdym ruchu `dragHandle` + `scheduleRender`
+   (jedno przerysowanie na klatkę) → krzywa zmienia się na żywo.
+
+### 5.16. Obrót wielokąta wokół punktu
+
+1. Narysuj wielokąt (kliknięcia, zamknięcie Enterem lub klikiem w pierwszy
+   wierzchołek) → zakładka „Przekształć”.
+2. Tryb „Punkt” → klik na obrazie ustawia punkt odniesienia (różowy znacznik,
+   współrzędne w polach) – albo wpisz x, y i „Ustaw punkt”.
+3. Tryb „Obróć” → chwyć krawędź figury i obracaj; `dragTransform` liczy kąt
+   i macierz `T(P)·R(θ)·T(−P)`; po puszczeniu macierz widać w panelu.
+4. Albo wpisz kąt 45 → „Obróć” → `transformSelected(rotationAbout(...))`.
+
+### 5.17. Procent terenów zielonych
+
+1. Otwórz zdjęcie lotnicze → zakładka „Tereny”, wariant „Tereny zielone (HSV)”.
+2. „Oblicz” → `ColorRegions.analyze` (wygładzenie 3×3, potem jedna pętla po
+   pikselach) → „37,52% · 98 345 z 262 144 pikseli · 12 ms”.
+3. „Pokaż na obrazie” → zieleń w kolorze, reszta przyciemniona (można cofnąć).
+
 ## 6. Słowniczek pojęć
 
 | Pojęcie | Wyjaśnienie |
 |---------|-------------|
+| **Szkieletyzacja** | Ścienianie obiektu do linii o grubości 1 piksela z zachowaniem kształtu i spójności. |
+| **Minucja** | Charakterystyczny punkt linii papilarnych: zakończenie, rozwidlenie… |
+| **Crossing Number (CN)** | Połowa liczby zmian 0↔1 wokół piksela szkieletu = liczba wychodzących gałęzi. |
+| **Pole kierunków** | Kierunek linii papilarnych w każdym miejscu obrazu (z tensora struktury). |
+| **Transformata Hougha (uogólniona)** | Szukanie parametrów (tu: obrót i przesunięcie) przez głosowanie wielu par punktów. |
+| **Krzywa Béziera** | Gładka krzywa wyznaczona przez punkty kontrolne; stopień = liczba punktów − 1. |
+| **Algorytm de Casteljau** | Liczenie punktu krzywej Béziera przez wielokrotne dzielenie odcinków w proporcji t. |
+| **Współrzędne jednorodne** | Zapis punktu (x, y) jako [x, y, 1] – wtedy przesunięcie też jest mnożeniem macierzy. |
+| **Punkt odniesienia (pivot)** | Punkt, wokół którego obracamy lub względem którego skalujemy figurę. |
+| **Serializacja** | Zapis obiektów (tu: figur) do tekstu / pliku i odczyt z powrotem. |
+| **HSV** | Odcień (kąt 0–360°), nasycenie, jasność – wygodne do wybierania „wszystkich odcieni zieleni”. |
+| **ExG (Excess Green)** | Wskaźnik roślinności 2g − r − b na współrzędnych chromatycznych. |
 | **Keystroke Dynamics** | Rozpoznawanie osoby po rytmie pisania na klawiaturze. |
 | **Dwell / flight time** | Czas trzymania klawisza / czas od wciśnięcia poprzedniego klawisza. |
 | **Digraf** | Para kolejnych klawiszy, np. „a→l”. |

@@ -24,7 +24,8 @@ globalThis.ImageData = class ImageData {
 };
 
 const MODULES = [
-  'histogram.js', 'imageProcessing.js', 'filters.js', 'thresholding.js', 'convolution.js',
+  'histogram.js', 'imageProcessing.js', 'filters.js', 'thresholding.js', 'convolution.js', 'transform2d.js',
+  'skeleton.js', 'fingerprint.js', 'colorRegions.js',
   'colorSpaces.js', 'raster.js', 'shapes.js', 'keystroke.js', 'classifiers.js',
 ];
 for (const m of MODULES) require(path.join(__dirname, '..', 'js', m));

@@ -173,9 +173,9 @@ input:focus-visible {
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  padding: 8px 2px 7px;
+  padding: 6px 2px 5px;
   font: inherit;
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--muted);
   background: transparent;
   border: 0;
@@ -184,8 +184,8 @@ input:focus-visible {
 }
 
 .tabbar button svg {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.7;
@@ -573,7 +573,62 @@ textarea.input.mono {
 
 .ks-other, .ks-progress { color: var(--muted); }
 
+/* ---------- Tereny (udział koloru) ---------- */
+
+.hue-strip {
+  height: 8px;
+  margin-top: 8px;
+  border-radius: 4px;
+  background: linear-gradient(to right, #f00 0%, #ff0 16.7%, #0f0 33.3%, #0ff 50%, #00f 66.7%, #f0f 83.3%, #f00 100%);
+}
+.cr-result { margin-top: 12px; }
+.cr-result:empty { display: none; }
+.cr-percent { font-size: 28px; font-weight: 700; color: #69db7c; font-variant-numeric: tabular-nums; }
+
+/* ---------- Odciski palców ---------- */
+
+.panel-subtitle { margin: 16px 0 8px; font-size: 13px; font-weight: 600; }
+.fp-types { display: grid; gap: 2px; }
+.fp-type { margin-top: 0; }
+.fp-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+.fp-result { margin-top: 10px; }
+.fp-result:empty { display: none; }
+.fp-table { width: 100%; }
+.fp-table td { background: none; }
+.fp-total th, .fp-total td { font-weight: 700; }
+.fp-preview {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 8px 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.fp-verdict { margin-top: 10px; padding: 8px 10px; border-radius: 6px; font-weight: 600; }
+.fp-verdict.ok { background: rgba(64, 192, 87, 0.18); border: 1px solid #40c057; }
+.fp-verdict.no { background: rgba(255, 107, 107, 0.15); border: 1px solid var(--danger); }
+
 /* ---------- Kształty ---------- */
+
+.segmented-grid { display: grid; grid-template-columns: repeat(3, 1fr); }
+.segmented-grid button { border-right: 1px solid var(--border-strong); border-bottom: 1px solid var(--border-strong); }
+.segmented-grid button:nth-child(3n) { border-right: 0; }
+.segmented-grid button:nth-last-child(-n + 3) { border-bottom: 0; }
+
+.param-grid.point-grid { grid-template-columns: auto 1fr 1fr; }
+
+.tr-matrix {
+  margin: 0;
+  padding: 8px 10px;
+  font: 12px/1.5 ui-monospace, Consolas, monospace;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  white-space: pre;
+  overflow-x: auto;
+}
+
 
 .shape-form {
   margin-bottom: 12px;

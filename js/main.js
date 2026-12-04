@@ -20,7 +20,8 @@
 
   const {
     ImageIO, ImageProcessing, Histogram, Shapes, UI, ColorPicker, DrawingTool, ShapeForm, ColorSpaces,
-    Filters, Thresholding, StructuringElementEditor, Convolution, KeystrokePanel,
+    Filters, Thresholding, StructuringElementEditor, Convolution, KeystrokePanel, FingerprintPanel, Transform2D,
+    ColorRegionsPanel,
   } = window.BioEditor;
 
   const MAX_UNDO = 30;
@@ -98,6 +99,21 @@
     histLog: $('hist-log'),
     shapeWidth: $('shape-width'),
     shapeToolHint: $('shape-tool-hint'),
+    bezierDegree: $('bezier-degree'),
+    bezierDegreeField: $('bezier-degree-field'),
+    polygonVertices: $('polygon-vertices'),
+    polygonVerticesField: $('polygon-vertices-field'),
+    trSelected: $('tr-selected'),
+    trModeHint: $('tr-mode-hint'),
+    trPx: $('tr-px'),
+    trPy: $('tr-py'),
+    trDx: $('tr-dx'),
+    trDy: $('tr-dy'),
+    trAngle: $('tr-angle'),
+    trFactor: $('tr-factor'),
+    trMatrix: $('tr-matrix'),
+    shapesFile: $('shapes-file'),
+    shapesIoInfo: $('shapes-io-info'),
     status: $('status'),
   };
 
@@ -107,6 +123,17 @@
     line: 'Kliknij początek i koniec linii (albo przeciągnij). Esc – anuluj.',
     rect: 'Kliknij dwa przeciwległe rogi (albo przeciągnij). Esc – anuluj.',
     circle: 'Kliknij środek, potem punkt na okręgu (albo przeciągnij). Esc – anuluj.',
+    bezier: 'Klikaj kolejne punkty kontrolne – po n + 1 punktach (n = stopień) krzywa jest gotowa. '
+      + 'Niebieska łamana to łamana kontrolna. Esc – anuluj.',
+    polygon: 'Klikaj kolejne wierzchołki. Zamknij: kliknij pierwszy wierzchołek, kliknij dwukrotnie '
+      + 'albo naciśnij Enter. Esc – anuluj.',
+  };
+
+  const TRANSFORM_HINTS = {
+    move: 'Przeciągnij krawędź figury, żeby ją przesunąć; uchwyty zmieniają kształt.',
+    rotate: 'Przeciągnij krawędź figury – obraca się wokół różowego punktu odniesienia.',
+    scale: 'Przeciągnij krawędź figury od/do punktu odniesienia – skaluje się względem niego.',
+    pivot: 'Kliknij na obrazie, żeby ustawić punkt odniesienia obrotu i skalowania.',
   };
 
   const binChannel = UI.createSegmented($('bin-channel'));
@@ -123,13 +150,70 @@
     const classify = tab === 'classify';
     $('ks-view').hidden = !classify;
     document.querySelector('.canvas-wrap').hidden = classify;
+    // Zakładka „Przekształć”: narzędzie Zaznacz + tryb myszy z panelu; poza nią mysz tylko przesuwa.
+    // (Przy pierwszym wywołaniu narzędzie rysowania jeszcze nie istnieje.)
+    if (!drawingReady) return;
+    const transforming = tab === 'transform';
+    if (transforming && drawing.tool !== 'select') {
+      toolSelector.select('select');
+      drawing.setTool('select');
+      el.shapeToolHint.textContent = TOOL_HINTS.select;
+      syncShapeForm();
+    }
+    drawing.setTransformMode(transforming ? trMode.value : 'move');
+    drawing.setShowPivot(transforming);
   }
+  let drawingReady = false;
 
   const tabs = UI.createTabs($('tool-tabs'), document.querySelector('.sidebar'), {
     storageKey: 'bioEditor.tab',
     onChange: showWorkspaceFor,
   });
   showWorkspaceFor(tabs.value);
+
+  const fingerprintPanel = FingerprintPanel.create({
+    binarization: $('fp-binarization'),
+    smoothing: $('fp-smoothing'),
+    algorithm: $('fp-algorithm'),
+    minDistance: $('fp-min-distance'),
+    types: $('fp-types'),
+    skeletonBtn: $('btn-fp-skeleton'),
+    minutiaeBtn: $('btn-fp-minutiae'),
+    resultA: $('fp-result-a'),
+    loadBBtn: $('btn-fp-load-b'),
+    fileB: $('fp-file-b'),
+    infoB: $('fp-info-b'),
+    previewB: $('fp-preview-b'),
+    threshold: $('fp-threshold'),
+    compareBtn: $('btn-fp-compare'),
+    compareResult: $('fp-compare-result'),
+  }, {
+    getImage: () => state.current,
+    applyOperation,
+    setStatus: (text) => UI.setStatus(el.status, text),
+  });
+
+  const regionsPanel = ColorRegionsPanel.create({
+    preset: $('cr-preset'),
+    method: $('cr-method'),
+    hsvFields: $('cr-hsv-fields'),
+    exgFields: $('cr-exg-fields'),
+    hMin: $('cr-hmin'),
+    hMax: $('cr-hmax'),
+    sMin: $('cr-smin'),
+    sMax: $('cr-smax'),
+    vMin: $('cr-vmin'),
+    vMax: $('cr-vmax'),
+    exg: $('cr-exg'),
+    smoothing: $('cr-smoothing'),
+    compute: $('btn-cr-compute'),
+    show: $('btn-cr-show'),
+    result: $('cr-result'),
+  }, {
+    getImage: () => state.current,
+    applyOperation,
+    setStatus: (text) => UI.setStatus(el.status, text),
+  });
 
   KeystrokePanel.create({
     folderBtn: $('btn-ks-folder'),
@@ -168,10 +252,15 @@
   const drawing = DrawingTool.create(el.imageCanvas, {
     getShapes: () => state.shapes,
     getStyle: currentStyle,
+    getBezierDegree: () => Math.min(20, Math.max(1, Math.round(Number(el.bezierDegree.value)) || 3)),
     isEnabled: () => state.current !== null,
     requestRender: scheduleRender,
-    onCommit: (shapes, { select, label }) => commitShapes(shapes, select, label),
+    onCommit: (shapes, { select, label, matrix }) => {
+      if (matrix) showMatrix(matrix, label);
+      commitShapes(shapes, select, label);
+    },
     onSelectionChange: syncShapeForm,
+    onPivotChange: showPivotFields,
   });
 
   const toolSelector = UI.createSegmented($('shape-tool'), (tool) => {
@@ -179,6 +268,13 @@
     el.shapeToolHint.textContent = TOOL_HINTS[tool];
     syncShapeForm();
   });
+  const trMode = UI.createSegmented($('tr-mode'), (mode) => {
+    drawing.setTransformMode(mode);
+    el.trModeHint.textContent = TRANSFORM_HINTS[mode];
+  });
+  el.trModeHint.textContent = TRANSFORM_HINTS.move;
+  el.bezierDegree.addEventListener('change', syncShapeForm);
+  el.polygonVertices.addEventListener('change', syncShapeForm);
 
   const shapeForm = ShapeForm.create($('shape-form'), {
     onAdd(type, params) {
@@ -264,6 +360,8 @@
     UI.setEnabled([el.btnUndo], state.undoStack.length > 0);
     UI.setEnabled([el.btnReset], hasImage && (state.current !== state.original || state.shapes.length > 0));
     UI.setEnabled([el.btnFlatten], state.shapes.length > 0);
+    fingerprintPanel.update(hasImage);
+    regionsPanel.update(hasImage);
     el.imageCanvas.hidden = !hasImage;
     el.placeholder.hidden = hasImage;
   }
@@ -275,12 +373,19 @@
       return;
     }
     const shape = state.shapes[drawing.selected];
+    const tool = drawing.tool;
+    el.bezierDegreeField.hidden = tool !== 'bezier';
+    el.polygonVerticesField.hidden = tool !== 'polygon';
+    showTransformInfo(shape);
     if (shape) {
-      shapeForm.show({ type: shape.type, values: Shapes.params(shape), selected: true });
-    } else if (drawing.tool !== 'select') {
+      shapeForm.show({ type: shape.type, values: Shapes.params(shape), selected: true, count: Shapes.pointCount(shape) });
+    } else if (tool !== 'select') {
       const { width, height } = state.current;
-      const values = Shapes.defaultParams(drawing.tool, width, height);
-      shapeForm.show({ type: drawing.tool, values, selected: false });
+      const count = tool === 'bezier'
+        ? Math.min(20, Math.max(1, Math.round(Number(el.bezierDegree.value)) || 3)) + 1
+        : Math.min(50, Math.max(3, Math.round(Number(el.polygonVertices.value)) || 5));
+      const values = Shapes.defaultParams(tool, width, height, count);
+      shapeForm.show({ type: tool, values, selected: false, count: Shapes.TYPES[tool].pointBased ? count : 0 });
     } else {
       shapeForm.show(null, 'Zaznacz kształt myszą albo wybierz narzędzie, aby dodać nowy.');
     }
@@ -310,9 +415,142 @@
     state.shapes = shapes;
   }
 
+  // ---------- Przekształcenia figur (Grafika, zad. 4) ----------
+
+  /** Opis zaznaczonej figury w panelu „Przekształć”. */
+  function showTransformInfo(shape) {
+    if (!shape) {
+      el.trSelected.textContent = 'Zaznacz figurę, klikając jej krawędź na obrazie (narzędzie Zaznacz).';
+      return;
+    }
+    const n = Shapes.pointCount(shape);
+    el.trSelected.textContent = `Zaznaczona: ${Shapes.TYPES[shape.type].label.toLowerCase()}`
+      + (shape.type === 'polygon' ? ` (${n} wierzchołki)` : shape.type === 'bezier' ? ` stopnia ${n - 1}` : '');
+  }
+
+  function showPivotFields() {
+    const p = drawing.pivot;
+    el.trPx.value = p ? String(Math.round(p.x * 100) / 100) : '';
+    el.trPy.value = p ? String(Math.round(p.y * 100) / 100) : '';
+  }
+
+  /** Macierz 3×3 jako tekst (trzy wiersze), do podglądu w panelu. */
+  function showMatrix(M, title) {
+    const f = (v) => (Math.abs(v) < 1e-10 ? 0 : v).toFixed(3).padStart(9);
+    el.trMatrix.textContent = `${title}\n`
+      + `⎡${f(M[0])}${f(M[1])}${f(M[2])} ⎤\n⎢${f(M[3])}${f(M[4])}${f(M[5])} ⎥\n⎣${f(M[6])}${f(M[7])}${f(M[8])} ⎦`;
+  }
+
+  /** Przekształca zaznaczoną figurę macierzą M (operacja z pól tekstowych). */
+  function transformSelected(M, label) {
+    if (!state.shapes[drawing.selected]) {
+      UI.setStatus(el.status, 'Najpierw zaznacz figurę (narzędzie Zaznacz, kliknij jej krawędź).');
+      return;
+    }
+    showMatrix(M, label);
+    replaceSelected((s) => Shapes.transform(s, M), label);
+  }
+
+  function readField(input) {
+    const v = Number(input.value);
+    const ok = input.value.trim() !== '' && Number.isFinite(v) && Math.abs(v) <= 1e5;
+    input.classList.toggle('invalid', !ok);
+    return ok ? v : null;
+  }
+
+  /** Punkt odniesienia; gdy nie ustawiony – środek zaznaczonej figury. */
+  function currentPivot() {
+    if (!drawing.pivot) {
+      const s = state.shapes[drawing.selected];
+      if (s) drawing.setPivot(Shapes.center(s));
+    }
+    return drawing.pivot;
+  }
+
+  $('btn-tr-pivot').addEventListener('click', () => {
+    const x = readField(el.trPx);
+    const y = readField(el.trPy);
+    if (x !== null && y !== null) drawing.setPivot({ x, y });
+  });
+  $('btn-tr-center').addEventListener('click', () => {
+    const s = state.shapes[drawing.selected];
+    if (s) drawing.setPivot(Shapes.center(s));
+  });
+  $('btn-tr-move').addEventListener('click', () => {
+    const dx = readField(el.trDx);
+    const dy = readField(el.trDy);
+    if (dx !== null && dy !== null) transformSelected(Transform2D.translation(dx, dy), `przesunięcie o [${dx}, ${dy}]`);
+  });
+  $('btn-tr-rotate').addEventListener('click', () => {
+    const deg = readField(el.trAngle);
+    const p = currentPivot();
+    if (deg !== null && p) {
+      transformSelected(Transform2D.rotationAbout(p.x, p.y, (deg * Math.PI) / 180),
+        `obrót o ${deg}° wokół (${p.x.toFixed(1)}, ${p.y.toFixed(1)})`);
+    }
+  });
+  $('btn-tr-scale').addEventListener('click', () => {
+    const k = readField(el.trFactor);
+    const p = currentPivot();
+    if (k !== null && k !== 0 && p) {
+      transformSelected(Transform2D.scalingAbout(p.x, p.y, k), `skalowanie ×${k} względem (${p.x.toFixed(1)}, ${p.y.toFixed(1)})`);
+    }
+  });
+
+  // ---------- Zapis i odczyt figur (serializacja) ----------
+
+  const SHAPES_STORAGE_KEY = 'bioEditor.shapes';
+
+  /** Autozapis figur w pamięci przeglądarki (localStorage) po każdej zmianie. */
+  function autosaveShapes() {
+    if (!state.current) return;
+    try {
+      localStorage.setItem(SHAPES_STORAGE_KEY, Shapes.serialize(state.shapes, state.current.width, state.current.height));
+    } catch (e) { /* brak dostępu do localStorage – pomijamy */ }
+  }
+
+  /** Wczytuje figury z tekstu JSON; bez obrazu tworzy pustą kanwę zapisanego rozmiaru. */
+  function loadShapesText(text, source) {
+    try {
+      const { shapes, width, height } = Shapes.deserialize(text);
+      if (!state.current) openDocument(ImageIO.createBlankImage(width, height), 'kanwa');
+      commitShapes(shapes, -1, `wczytano ${shapes.length} figur (${source})`);
+      el.shapesIoInfo.textContent = `Wczytano ${shapes.length} figur.`;
+    } catch (err) {
+      el.shapesIoInfo.textContent = 'Błąd: ' + err.message;
+    }
+  }
+
+  $('btn-shapes-save').addEventListener('click', () => {
+    if (!state.current) return;
+    const text = Shapes.serialize(state.shapes, state.current.width, state.current.height);
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = state.fileName + '_figury.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    el.shapesIoInfo.textContent = `Zapisano ${state.shapes.length} figur do pliku.`;
+  });
+  $('btn-shapes-load').addEventListener('click', () => el.shapesFile.click());
+  el.shapesFile.addEventListener('change', async () => {
+    const file = el.shapesFile.files[0];
+    if (file) loadShapesText(await file.text(), file.name);
+    el.shapesFile.value = '';
+  });
+  $('btn-shapes-restore').addEventListener('click', () => {
+    let text = null;
+    try { text = localStorage.getItem(SHAPES_STORAGE_KEY); } catch (e) { /* jw. */ }
+    if (text) loadShapesText(text, 'poprzednia sesja');
+    else el.shapesIoInfo.textContent = 'Brak zapisanych figur z poprzedniej sesji.';
+  });
+
   /** Zmiana listy kształtów (z myszy lub z pól tekstowych). */
   function commitShapes(shapes, selectIndex, label) {
     commit(state.current, shapes);
+    autosaveShapes();
     drawing.select(selectIndex);
     render();
     updateControls();
@@ -696,7 +934,10 @@
   // Skróty klawiszowe kanwy (pomijamy, gdy użytkownik pisze w polu tekstowym)
   document.addEventListener('keydown', (e) => {
     if (e.target.closest('input, textarea, select')) return;
-    if (e.key === 'Escape') {
+    if (e.key === 'Enter' && drawing.pendingCount) {
+      e.preventDefault(); // bez tego Enter "kliknąłby" też przycisk, który ma fokus
+      drawing.finishPending();
+    } else if (e.key === 'Escape') {
       drawing.cancel();
       if (drawing.selected !== -1) drawing.select(-1);
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && drawing.selected !== -1) {
@@ -707,6 +948,8 @@
 
   // ---------- Start ----------
   el.shapeToolHint.textContent = TOOL_HINTS[toolSelector.value];
+  drawingReady = true;
+  showWorkspaceFor(tabs.value);
   redrawHistogram(); // pusty wykres z osią, zanim wczytamy obraz
   syncShapeForm();
   updateControls();
