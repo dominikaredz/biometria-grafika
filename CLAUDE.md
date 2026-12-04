@@ -60,17 +60,29 @@ js/histogram.js         – liczenie i rysowanie histogramu (BioEditor.Histogram
 js/filters.js           – filtry sąsiedztwa (mediana, pikselizacja, Kuwahara, Predator…) i morfologia (BioEditor.Filters)
 js/thresholding.js      – Kapur, Niblack, Sauvola, Phansalkar, Bernsen, własna (BioEditor.Thresholding)
 js/convolution.js       – splot z dowolną maską, gotowe maski (BioEditor.Convolution)
+js/keystroke.js         – Keystroke Dynamics: próbki, wektory cech (BioEditor.Keystroke)
+js/classifiers.js       – metryki, k-NN, Naive Bayes, centroid, drzewo, leave-one-out (BioEditor.Classifiers)
+js/skeleton.js          – szkieletyzacja: Zhang-Suen, Guo-Hall, K3M (BioEditor.Skeleton)
+js/fingerprint.js       – odciski: maska, pole kierunków, Crossing Number, porównanie (BioEditor.Fingerprint)
+js/colorRegions.js      – udział koloru w obrazie, tereny zielone HSV / ExG (BioEditor.ColorRegions)
 js/colorSpaces.js       – konwersje RGB/CMYK/HSV/HEX (BioEditor.ColorSpaces)
 js/raster.js            – rasteryzacja: Bresenham, midpoint (BioEditor.Raster)
-js/shapes.js            – model kształtów, uchwyty, hit-test, kompozycja (BioEditor.Shapes)
+js/transform2d.js       – macierze 3×3 we współrzędnych jednorodnych (BioEditor.Transform2D)
+js/shapes.js            – model kształtów (też Bézier, wielokąt), uchwyty, hit-test, przekształcenia,
+                          kompozycja, zapis/odczyt JSON (BioEditor.Shapes)
 js/ui.js                – generyczne kontrolki DOM (BioEditor.UI)
 js/colorPicker.js       – panel wyboru koloru (BioEditor.ColorPicker)
 js/drawingTool.js       – mysz na kanwie: rysowanie/zaznaczanie (BioEditor.DrawingTool)
 js/shapeForm.js         – pola tekstowe parametrów kształtu (BioEditor.ShapeForm)
 js/structuringElementEditor.js – edytor elementu strukturyzującego (BioEditor.StructuringElementEditor)
+js/keystrokePanel.js    – panel klasyfikacji i tabele wyników (BioEditor.KeystrokePanel)
+js/fingerprintPanel.js  – panel „Odciski”: szkielet, minucje, porównanie A/B (BioEditor.FingerprintPanel)
+js/colorRegionsPanel.js – panel „Tereny” (BioEditor.ColorRegionsPanel)
 js/main.js              – stan aplikacji, obsługa zdarzeń, „klej” (ładowany ostatni)
 zadania/                – treści zadań, status, notatki z realizacji
 docs/                   – dokumentacja kodu (pliki-js.md – skrót, przewodnik-po-kodzie.md – szczegóły)
+testy/                  – testy automatyczne w Node (uruchom.js, *.test.js, generatory danych: keystroke, odciski)
+testy.md                – jak testować kolejne zadania
 ```
 
 ### Konwencje modułów
@@ -97,7 +109,7 @@ docs/                   – dokumentacja kodu (pliki-js.md – skrót, przewodni
   przez `state.preview` – nie trafia do historii, `commit()` go odrzuca.
 - Wyjątek od „czystości”: funkcje w `raster.js` rysują DO przekazanego bufora
   (modyfikują go) – wywoływać je tylko na kopii roboczej.
-- Moduły bez DOM (`colorSpaces.js`, `raster.js`, `shapes.js`, `filters.js`, `thresholding.js`, `convolution.js`, `histogram.js`, `imageProcessing.js`) eksportują do
+- Moduły bez DOM (`colorSpaces.js`, `raster.js`, `transform2d.js`, `shapes.js`, `filters.js`, `thresholding.js`, `convolution.js`, `keystroke.js`, `classifiers.js`, `skeleton.js`, `fingerprint.js`, `colorRegions.js`, `histogram.js`, `imageProcessing.js`) eksportują do
   `window` albo `globalThis`, więc można je załadować w Node przez `require`.
 - Kanały oznaczamy kluczami `'r' | 'g' | 'b' | 'avg'`; średnia to
   `((R + G + B) / 3) | 0` – ta sama definicja wszędzie.
@@ -114,10 +126,19 @@ docs/                   – dokumentacja kodu (pliki-js.md – skrót, przewodni
 ## Uruchamianie i testowanie
 
 - Uruchomienie: otworzyć `index.html` w przeglądarce (bez serwera).
-- Brak testów automatycznych i lintera. Weryfikacja ręczna w przeglądarce;
-  czyste funkcje (`imageProcessing.js`, `filters.js`, `thresholding.js`, `convolution.js`,
-  `colorSpaces.js`, `raster.js`, `shapes.js`) można dodatkowo sprawdzić w Node
-  (trzeba podstawić prostą klasę `ImageData`).
+- **Testy automatyczne:** `node testy/uruchom.js` (czysty Node, bez npm; opis
+  w `testy.md`). Przed commitem wszystkie muszą przechodzić. Do nowego algorytmu
+  dopisz test w `testy/<temat>.test.js` – najlepiej porównanie z wolną
+  implementacją wzorcową z definicji.
+- Interfejs: ręcznie w przeglądarce (konsola bez błędów, odświeżenie Ctrl + F5).
+- Zakładka „Klasyfikacja” pokazuje w obszarze roboczym tabele wyników zamiast
+  kanwy (`showWorkspaceFor` w `main.js`); zakładka „Przekształć” włącza narzędzie
+  Zaznacz i tryb przekształcenia.
+- Kształty z listą punktów (Bézier, wielokąt) mają `points: [{x, y}]` ze współrzędnymi
+  ułamkowymi; przekształcenia idą przez `Shapes.transform(shape, M)` z macierzą
+  z `Transform2D`. Figury zapisują się automatycznie w `localStorage`
+  (`bioEditor.shapes`).
+- Instrukcje testowania każdego zadania: `testy.md`, punkt 3.
 - Nowa metoda binaryzacji = wpis w `Thresholding.METHODS` (parametry) + funkcja
   progu; pola w interfejsie budują się same (`UI.createParamFields`).
 - Chromium + Playwright są dostępne w środowisku chmurowym, jeśli trzeba
