@@ -1606,6 +1606,17 @@ Etykieta (użytkownik) z nazwy pliku, według reguły wybranej w panelu:
 nazwy do `_`, `-`, `.` (`user01_3.txt` → `user01`), `'letters'` – nazwa bez końcowego
 numeru (`anna12.txt` → `anna`).
 
+#### `copiedFlightKeys(samples)` – wykrywanie artefaktu w danych
+
+Sprawdza, czy dla któregoś klawisza flight time nie jest prawdziwym pomiarem,
+tylko **kopią** wartości z poprzedniego wiersza. W zbiorze z CEZ tak jest dla
+spacji: `O, 301, 62` → `Space, 301, 964` w 100% przypadków. Gdyby zrobić z tego
+cechę, „flight spacji” mierzyłby w rzeczywistości poprzednią literę – podwójnie
+i w złym miejscu. Kryterium: klawisz wystąpił ≥ 20 razy i w ≥ 90% przypadków
+jego flight = flight poprzednika. Prawdziwe pomiary trafiają w tę samą liczbę
+milisekund tylko sporadycznie. Takie klawisze nie dostają cech flight,
+a `buildFeatures` zwraca ich listę w `ignoredFlight`.
+
 #### `FEATURE_SETS` – zestawy cech
 
 Cztery zestawy, każdy kolejny dokłada jeden rodzaj cech – porównanie wyników
@@ -1736,10 +1747,14 @@ wyników w obszarze roboczym.
 - **Wczytywanie:** „Wczytaj folder…” (`<input webkitdirectory>` – przeglądarka
   pozwala wybrać cały folder; ścieżki plików są w `webkitRelativePath`) albo
   „Wczytaj pliki…” (zaznaczenie wielu plików). Tekst plików czyta `file.text()`.
+- **Reguła etykiety ustawia się sama:** pliki w jednym folderze (jak w zbiorze
+  z CEZ: `#01_1.txt`) → „początek nazwy pliku”; podfoldery na użytkowników →
+  „nazwa folderu”. Można ją zmienić ręcznie.
 - **`showSummary()`** – liczba próbek, użytkowników i pomiarów po wczytaniu;
   ostrzega, gdy użytkownik ma tylko jedną próbkę (nie da się go rozpoznać w LOO)
   i gdy reguła etykiety jest zła (np. każdy plik to „inny użytkownik”).
-- **`run()`** – dla każdego wybranego zestawu cech i każdej metryki: macierz
+- **`run()`** – dla każdego wybranego zestawu cech (z uwagą o pominiętym
+  skopiowanym flight, jeśli wystąpił) i każdej metryki: macierz
   odległości → k-NN dla wszystkich k → Naive Bayes dla k ≥ 2 → najbliższy
   centroid. Do tego Naive Bayes na całym zbiorze i drzewo decyzyjne. Na końcu
   karta z najlepszą kombinacją i wpis na pasku statusu.

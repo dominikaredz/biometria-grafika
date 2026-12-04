@@ -27,6 +27,26 @@ module.exports = {
     assert.strictEqual(K.labelFromPath('anna12.txt', 'letters'), 'anna');
   },
 
+  'wykrywanie skopiowanego flight (artefakt zbioru z CEZ dla spacji)'() {
+    const sample = { label: 'u', measurements: [] };
+    for (let i = 0; i < 30; i++) {
+      const f = 100 + i * 7;
+      sample.measurements.push({ key: 'a', flight: f, dwell: 80 });
+      sample.measurements.push({ key: 'space', flight: f, dwell: 300 }); // kopia poprzedniego
+    }
+    assert.deepStrictEqual([...K.copiedFlightKeys([sample])], ['space']);
+    const { names, ignoredFlight } = K.buildFeatures([sample, sample], { set: 'dwellFlight' });
+    assert.deepStrictEqual(ignoredFlight, ['space']);
+    assert.ok(!names.includes('flight(space)') && names.includes('flight(a)'));
+  },
+
+  'parser czyta format z CEZ: przecinki z wyrównaniem spacjami, końce linii Windows'() {
+    const ms = K.parseSample('  LShift,    0,  700\r\n       A,    0,   61\r\n   Space,  301,  964\r\n');
+    assert.deepStrictEqual(ms.map((m) => m.key), ['lshift', 'a', 'space']);
+    assert.deepStrictEqual(ms[2], { key: 'space', flight: 301, dwell: 964 });
+    assert.strictEqual(K.labelFromPath('#01_3.txt', 'prefix'), '#01');
+  },
+
   'metryki: znane wartości dla prostych wektorów'() {
     const a = v(0, 0, 0);
     const b = v(3, 4, 0);

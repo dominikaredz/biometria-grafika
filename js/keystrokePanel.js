@@ -65,6 +65,10 @@
     async function load(fileList) {
       const list = Array.from(fileList).filter((f) => !f.name.startsWith('.'));
       files = await Promise.all(list.map(async (f) => ({ path: f.webkitRelativePath || f.name, text: await f.text() })));
+      // Pliki bez podfolderów (np. zbiór z CEZ: "#01_1.txt") – użytkownik w nazwie pliku.
+      // W folderze z podfolderami na użytkowników zostawiamy regułę "folder".
+      const nested = new Set(files.map((f) => f.path.split('/').slice(0, -1).join('/')));
+      el.labelRule.value = nested.size > 1 ? 'folder' : 'prefix';
       showSummary();
       setStatus(`wczytano ${files.length} plików z próbkami`);
     }
@@ -134,9 +138,13 @@
           + `Szansa przy losowaniu ≈ ${pct(1 / users)}. Leave-one-out: każda próbka testowana na wszystkich pozostałych.`));
 
         for (const set of sets) {
-          const { vectors, names } = Keystroke.buildFeatures(s, { set });
+          const { vectors, names, ignoredFlight } = Keystroke.buildFeatures(s, { set });
           const setLabel = Keystroke.FEATURE_SETS[set].label;
           el.results.append(h('h2', 'ks-set', `${setLabel} – ${names.length} cech`));
+          if (ignoredFlight.length && Keystroke.FEATURE_SETS[set].flight) {
+            el.results.append(h('p', 'hint', `Pominięty flight time klawiszy: ${ignoredFlight.join(', ')} – `
+              + 'w danych jest kopią wartości z poprzedniego wiersza, a nie pomiarem.'));
+          }
 
           const knnRows = [];
           const nbRows = [];

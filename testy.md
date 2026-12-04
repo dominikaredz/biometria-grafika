@@ -136,7 +136,10 @@ przycisk trzeba przełączyć zakładkę.
    LOO musi być bliski przypadkowi (1 / liczba użytkowników). Jeśli jest dużo
    wyższy, to gdzieś test „podgląda” etykietę próbki testowej (test w
    `klasyfikacja.test.js`).
-3. **Prawdziwy zbiór:** sprawdź podsumowanie po wczytaniu (liczba próbek,
+3. **Prawdziwy zbiór (CEZ, `Keystrokes.zip`):** nie commituj go do repozytorium –
+   to pomiary pisania prawdziwych osób. Oczekiwane podsumowanie: 42 próbki,
+   14 użytkowników, 8988 pomiarów; najlepszy wynik LOO 100%, k-NN k = 1
+   z metryką Bray-Curtis lub Manhattan ok. 95–98%. Sprawdź podsumowanie po wczytaniu (liczba próbek,
    użytkowników, pomiarów). Jeśli liczba użytkowników = liczbie próbek, to
    źle dobrana reguła etykiety (folder / początek nazwy / nazwa bez numeru).
    Użytkownik z jedną próbką nigdy nie zostanie rozpoznany w LOO – podsumowanie

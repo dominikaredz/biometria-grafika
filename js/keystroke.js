@@ -105,6 +105,34 @@
   // ---------- Wektory cech ----------
 
   /**
+   * Wykrywa klawisze, dla których czas wciśnięcia (flight) nie jest
+   * prawdziwym pomiarem, tylko KOPIĄ wartości z poprzedniego wiersza.
+   * Taki artefakt ma np. zbiór z CEZ: w każdym wierszu "Space" flight
+   * równa się flight poprzedniego klawisza. Cecha zbudowana z kopii mierzyłaby
+   * tak naprawdę poprzednią literę – podwójnie i w złym miejscu.
+   *
+   * Kryterium: klawisz wystąpił co najmniej `minCount` razy (nie na początku
+   * próbki) i w co najmniej `share` przypadków jego flight = flight poprzednika.
+   * Prawdziwy pomiar trafia w identyczną liczbę milisekund tylko sporadycznie.
+   *
+   * @returns {Set<string>} klawisze z niewiarygodnym flight time
+   */
+  function copiedFlightKeys(samples, { share = 0.9, minCount = 20 } = {}) {
+    const total = new Map();
+    const copied = new Map();
+    for (const s of samples) {
+      const ms = s.measurements;
+      for (let i = 1; i < ms.length; i++) {
+        total.set(ms[i].key, (total.get(ms[i].key) || 0) + 1);
+        if (ms[i].flight === ms[i - 1].flight) copied.set(ms[i].key, (copied.get(ms[i].key) || 0) + 1);
+      }
+    }
+    const out = new Set();
+    for (const [k, n] of total) if (n >= minCount && (copied.get(k) || 0) / n >= share) out.add(k);
+    return out;
+  }
+
+  /**
    * Zestawy cech do wyboru – każdy kolejny dokłada jeden rodzaj cech,
    * więc porównanie wyników pokazuje, co naprawdę pomaga:
    *   dwell        – standard z treści zadania: średni dwell time każdej litery,
@@ -148,7 +176,8 @@
    * @param {{label: string, measurements: object[]}[]} samples
    * @param {{set: keyof FEATURE_SETS, minShare?: number, maxFlight?: number,
    *          digraphs?: number, standardize?: boolean}} options
-   * @returns {{vectors: Float64Array[], names: string[]}}
+   * @returns {{vectors: Float64Array[], names: string[], ignoredFlight: string[]}}
+   *   ignoredFlight – klawisze, których flight pominięto (skopiowane wartości)
    */
   function buildFeatures(samples, { set, minShare = 0.5, maxFlight = 1500, digraphs = 30, standardize = true }) {
     const cfg = FEATURE_SETS[set];
@@ -163,6 +192,9 @@
       .filter(([, n]) => n >= minShare * samples.length)
       .map(([k]) => k)
       .sort();
+    // Flight tylko dla klawiszy z prawdziwym pomiarem (bez skopiowanych wartości)
+    const badFlight = copiedFlightKeys(samples);
+    const flightKeys = keys.filter((k) => !badFlight.has(k));
 
     // Najczęstsze digrafy (pary kolejnych klawiszy) w całym zbiorze
     let pairs = [];
@@ -171,7 +203,7 @@
       for (const s of samples) {
         const seen = new Set();
         for (let i = 1; i < s.measurements.length; i++) seen.add(s.measurements[i - 1].key + '→' + s.measurements[i].key);
-        for (const p of seen) pairShare.set(p, (pairShare.get(p) || 0) + 1);
+        for (const p of seen) if (!badFlight.has(p.split('→')[1])) pairShare.set(p, (pairShare.get(p) || 0) + 1);
       }
       pairs = [...pairShare.entries()]
         .filter(([, n]) => n >= minShare * samples.length)
@@ -182,7 +214,7 @@
 
     const names = [];
     for (const k of keys) names.push(`dwell(${k})`);
-    if (cfg.flight) for (const k of keys) names.push(`flight(${k})`);
+    if (cfg.flight) for (const k of flightKeys) names.push(`flight(${k})`);
     for (const p of pairs) names.push(`flight(${p})`);
     if (cfg.extra) {
       for (const k of keys) names.push(`odch. dwell(${k})`);
@@ -201,7 +233,7 @@
       for (let i = 0; i < ms.length; i++) {
         const m = ms[i];
         push(byKey, m.key, 'dwell', m.dwell);
-        if (i > 0 && m.flight > 0 && m.flight <= maxFlight) {
+        if (i > 0 && m.flight > 0 && m.flight <= maxFlight && !badFlight.has(m.key)) {
           push(byKey, m.key, 'flight', m.flight);
           push(byPair, ms[i - 1].key + '→' + m.key, 'flight', m.flight);
         }
@@ -209,12 +241,13 @@
       const val = (arr, f) => (arr && arr.length ? f(arr) : NaN);
       const v = [];
       for (const k of keys) v.push(val(byKey.get(k)?.dwell, stat));
-      if (cfg.flight) for (const k of keys) v.push(val(byKey.get(k)?.flight, stat));
+      if (cfg.flight) for (const k of flightKeys) v.push(val(byKey.get(k)?.flight, stat));
       for (const p of pairs) v.push(val(byPair.get(p)?.flight, stat));
       if (cfg.extra) {
         for (const k of keys) v.push(val(byKey.get(k)?.dwell, (a) => (a.length > 1 ? std(a) : NaN)));
         const dwells = ms.map((m) => m.dwell);
-        const flights = ms.slice(1).map((m) => m.flight).filter((f) => f > 0 && f <= maxFlight);
+        const flights = ms.slice(1).filter((m) => !badFlight.has(m.key)).map((m) => m.flight)
+          .filter((f) => f > 0 && f <= maxFlight);
         const longPauses = ms.slice(1).filter((m) => m.flight > maxFlight).length / Math.max(1, ms.length - 1);
         v.push(val(dwells, median), val(flights, median), val(dwells, std), val(flights, std), longPauses);
       }
@@ -233,8 +266,8 @@
         vectors[i][j] = standardize ? (sd > 0 ? (x - m) / sd : 0) : x;
       }
     }
-    return { vectors, names };
+    return { vectors, names, ignoredFlight: [...badFlight] };
   }
 
-  BioEditor.Keystroke = { parseSample, labelFromPath, buildFeatures, FEATURE_SETS };
+  BioEditor.Keystroke = { parseSample, labelFromPath, buildFeatures, copiedFlightKeys, FEATURE_SETS };
 })(typeof window !== 'undefined' ? window : globalThis);

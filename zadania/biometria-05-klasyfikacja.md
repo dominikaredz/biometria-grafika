@@ -1,7 +1,7 @@
 # Biometria – Zadanie 5: klasyfikacja (Keystroke Dynamics)
 
-**Status:** 🟡 zaimplementowane, sprawdzone na danych syntetycznych –
-**czeka na testy na prawdziwym zbiorze z CEZ**
+**Status:** ✅ zrealizowane – na zbiorze z CEZ najlepszy wynik **100%** (42/42),
+286 z 388 badanych kombinacji powyżej 80%
 
 ## Treść zadania
 
@@ -32,8 +32,9 @@ Terminologia:
 ## Stan przed realizacją
 
 Nic z tego zadania nie było zrobione: aplikacja dotąd przetwarzała tylko obrazy.
-Nie ma też w repozytorium zbioru danych – zbiór z CEZ wymaga logowania,
-więc trzeba go dostarczyć (patrz „Pytania otwarte”).
+Zbioru danych nie ma w repozytorium (CEZ wymaga logowania) – został przekazany
+w czacie jako `Keystrokes.zip` i **celowo nie jest commitowany** (to pomiary
+pisania prawdziwych osób).
 
 ## Checklista wymagań
 
@@ -47,7 +48,8 @@ więc trzeba go dostarczyć (patrz „Pytania otwarte”).
   tabele wyników i wskazanie najlepszej kombinacji
 - [x] Dodatkowe klasyfikatory: najbliższy centroid z k-Means, drzewo decyzyjne (CART)
 - [x] 4 zestawy cech (od standardowego do rozszerzonego)
-- [ ] Wynik > 80% na zbiorze z CEZ – **do sprawdzenia, gdy dostanę dane**
+- [x] Wynik > 80% na zbiorze z CEZ – najlepszy 100%, typowy dla dobrych
+  kombinacji 92–98%
 
 ## Ustalenia
 
@@ -61,6 +63,11 @@ więc trzeba go dostarczyć (patrz „Pytania otwarte”).
 - **Bray-Curtis i Canberra** zakładają wartości nieujemne, więc dostają cechy
   przeskalowane do [0, 1] (min-max). Pozostałe metryki – cechy standaryzowane (z-score).
 - **Flight > 1500 ms** (przerwa, zamyślenie) nie wchodzi do średnich.
+- **Skopiowany flight jest pomijany.** W zbiorze z CEZ flight każdego wiersza
+  `Space` równa się flight poprzedniego wiersza (100% przypadków), czyli to
+  artefakt nagrania, a nie pomiar. Program wykrywa to automatycznie
+  (`copiedFlightKeys`: klawisz, którego flight w ≥ 90% wystąpień jest kopią
+  poprzedniego) i nie buduje z niego cech. W wynikach jest o tym uwaga.
 - **Braki** (litera nie wystąpiła w próbce) uzupełniamy średnią cechy z całego zbioru.
 - **Standaryzacja i uzupełnianie braków** używają statystyk całego zbioru, ale bez
   etykiet, więc nie zdradzają odpowiedzi. Test „losowe etykiety → wynik
@@ -101,19 +108,81 @@ więc digrafy są tu szumem – na prawdziwych danych może być inaczej):
 - drzewo decyzyjne jest słabe – dzieli dane po jednej cesze, a użytkownika
   wyróżnia drobna różnica wielu cech naraz.
 
-### Zbiór z CEZ
+### Zbiór z CEZ (`Keystrokes.zip`)
 
-_(do uzupełnienia po wczytaniu prawdziwych danych: najlepsza kombinacja,
-tabela metryka × k, wnioski „co daje najlepszą kombinację”)_
+**Dane:** 42 pliki `#UU_N.txt` – 14 użytkowników × 3 próbki. Format wiersza:
+`klawisz, flight, dwell` (przecinki, wyrównanie spacjami, końce linii Windows).
+Wszyscy przepisują ten sam tekst (zdanie o Apollo 11, 214 naciśnięć; część plików
+ma drobne różnice – inny Shift, literówki). Szansa przy losowaniu: 1/14 ≈ 7,1%.
 
-## Pytania otwarte
+**Najlepsze wyniki (leave-one-out, 42 próbki):**
 
-- **Zbiór danych:** potrzebny zbiór Keystroke Dynamics z CEZ (np. jako .zip
-  wrzucony do czatu albo dodany do repozytorium). Wtedy: uruchomienie testów,
-  dostrojenie wektora cech pod > 80%, uzupełnienie sekcji „Wyniki”.
-- **Format plików:** parser zakłada 3 kolumny (klawisz, wciśnięcie, puszczenie)
-  z separatorem `;`, tabulatorem, przecinkiem lub spacjami; do potwierdzenia na
-  prawdziwych plikach (również: jak w nazwie pliku/folderu zapisany jest użytkownik).
+| Wynik | Klasyfikator | Metryka | Cechy |
+|-------|--------------|---------|-------|
+| **100%** | Naive Bayes na k = 7 najbliższych | Bray-Curtis | dwell + flight |
+| **100%** | Naive Bayes na k = 9 najbliższych | Euklidesowa | rozszerzony |
+| 97,6% | k-NN, k = 1 | Bray-Curtis | dwell + flight |
+| 97,6% | k-NN, k = 1 | Manhattan | rozszerzony |
+| 97,6% | najbliższy centroid | Canberra | dwell + flight |
+
+Stabilność: z 388 sprawdzonych kombinacji (4 zestawy cech × 8 metryk ×
+k-NN k = 1–3 i Naive Bayes k = 3–15) **286 przekracza 80%, 163 – 90%, 49 – 95%**.
+Najczęściej mylona próbka to `#13_2` (podobna do użytkownika `#12`).
+
+**Zestaw dwell + flight** (najlepszy zestaw):
+
+| Metryka | k-NN k=1 | k-NN k=3 | Naive Bayes (najlepsze k) | centroid |
+|---------|----------|----------|---------------------------|----------|
+| Euklidesowa | 85,7% | 81,0% | 97,6% (k=10) | 88,1% |
+| Manhattan | 95,2% | 88,1% | 97,6% (k=12) | 92,9% |
+| Czebyszewa | 38,1% | 33,3% | 83,3% (k=8) | 42,9% |
+| Minkowskiego (p=3) | 73,8% | 69,0% | 95,2% (k=12) | 73,8% |
+| kosinusowa | 83,3% | 76,2% | 95,2% (k=6) | 83,3% |
+| **Bray-Curtis** | **97,6%** | **95,2%** | **100% (k=7)** | 92,9% |
+| Canberra | 88,1% | 81,0% | 97,6% (k=9) | 97,6% |
+| Hamminga | 88,1% | 85,7% | 97,6% (k=7) | 90,5% |
+
+Naive Bayes na całym zbiorze: 88,1%; drzewo decyzyjne: 45,2%.
+
+**Porównanie zestawów cech** (najlepszy wynik k-NN k = 1 / najlepszy ogółem):
+dwell 92,9% / 97,6% · **dwell + flight 97,6% / 100%** · + digrafy 92,9% / 95,2% ·
+rozszerzony 97,6% / 100%.
+
+### Co daje najlepszą kombinację? – wnioski
+
+1. **Cechy: dwell + flight liter.** Sam dwell (standard) daje do 93% przy k-NN;
+   dodanie flight podnosi wynik do 97,6–100%. Digrafy (pary liter) nie pomagają –
+   przy 3 próbkach na osobę każda para występuje rzadko i średnie są zaszumione.
+   Rozszerzony zestaw (mediany, tempo) jest równie dobry, ale nie lepszy.
+2. **Metryki „względne” i sumujące różnice: Bray-Curtis, Manhattan, Canberra.**
+   Sumują różnice wszystkich cech, więc pojedyncza nietypowa litera nie decyduje
+   o wyniku. **Czebyszew wypada najgorzej** (38%) – patrzy tylko na jedną,
+   największą różnicę, czyli właśnie na szum.
+3. **k-NN: k = 1 (lub 2).** Każdy użytkownik ma 3 próbki, więc w LOO zostają mu
+   tylko 2 – przy k ≥ 4 większość głosów zawsze należy do innych osób i wynik
+   spada do kilku procent. To ograniczenie zbioru, nie metody.
+4. **Naive Bayes na k najbliższych (k ≈ 7–10) wygrywa:** najpierw metryka wybiera
+   kilka podobnych próbek (w tym obie próbki właściwej osoby), a potem Bayes
+   rozstrzyga, ważąc cechy ich zmiennością u każdej osoby. Klasyczny Bayes na
+   całym zbiorze jest słabszy (88%) – przy 2 próbkach na osobę wariancje są
+   niepewne, a lokalny wybór sąsiadów to łagodzi.
+5. **Drzewo decyzyjne się nie sprawdza** (31–45%): dzieli dane po jednej cesze
+   naraz, a osoby różnią się drobnymi przesunięciami wielu cech; przy 2 próbkach
+   na osobę każdy liść opiera się na 1–2 próbkach.
+
+Uwaga metodologiczna: przy 42 próbkach jedna próbka to 2,4 p.p., a „najlepszy”
+wynik wybrany spośród setek kombinacji jest optymistyczny. Bardziej miarodajna
+jest stabilność – wiele różnych kombinacji osiąga 95–98%, więc wynik > 80%
+nie jest przypadkiem.
+
+## Jak powtórzyć wyniki
+
+1. Rozpakuj `Keystrokes.zip` (z CEZ) do dowolnego folderu.
+2. Zakładka „Klasyfikacja” → „Wczytaj pliki…” → zaznacz wszystkie 42 pliki
+   (albo „Wczytaj folder…”). Reguła etykiety ustawi się sama na „początek nazwy
+   pliku” (`#01_1.txt` → `#01`).
+3. Wektor cech: „Wszystkie zestawy”, k od 1 do 15 → „Uruchom testy leave-one-out”
+   (ok. 1,5 s).
 
 ## Realizacja
 
