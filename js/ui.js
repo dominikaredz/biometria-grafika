@@ -13,7 +13,8 @@
    *
    * @param {HTMLElement} container  element zawierający <button data-value="...">
    * @param {(value: string) => void} [onChange]  wywoływane po zmianie wyboru
-   * @returns {{ readonly value: string }}
+   * @returns {{ readonly value: string, select: (value: string) => void }}
+   *   select – ustawia wybór z kodu (bez wywołania onChange)
    */
   function createSegmented(container, onChange) {
     const buttons = Array.from(container.querySelectorAll('button'));
@@ -28,6 +29,9 @@
     return {
       get value() {
         return container.querySelector('button.active').dataset.value;
+      },
+      select(value) {
+        buttons.forEach((b) => b.classList.toggle('active', b.dataset.value === value));
       },
     };
   }

@@ -37,38 +37,63 @@
     };
 
     let type = null;
+    /** Klucz układu pól: typ + liczba punktów (krzywa / wielokąt mają zmienną liczbę pól). */
+    let layout = null;
     let hasSelection = false;
     /** key -> <input> dla bieżącego typu */
     let inputs = {};
 
-    /** Buduje siatkę etykieta + pole liczbowe dla danego typu. */
-    function buildFields(nextType) {
+    function numberInput(id, f) {
+      const input = document.createElement('input');
+      input.id = id;
+      input.type = 'number';
+      input.step = 'any';
+      input.className = 'input';
+      if (f.min !== undefined) input.min = String(f.min);
+      input.setAttribute('aria-label', f.label);
+      input.addEventListener('input', () => input.classList.remove('invalid'));
+      inputs[f.key] = input;
+      return input;
+    }
+
+    /**
+     * Buduje pola dla danego typu. Zwykłe kształty: siatka etykieta + pole.
+     * Krzywa / wielokąt: wiersz na punkt – "P₀" + pola x i y (tyle wierszy,
+     * ile punktów; pola z opisu Shapes.fields(typ, liczba)).
+     */
+    function buildFields(nextType, count) {
       el.fields.replaceChildren();
       inputs = {};
-      for (const f of Shapes.TYPES[nextType].fields) {
-        const id = `shape-field-${f.key}`;
-        const label = document.createElement('label');
-        label.className = 'label';
-        label.htmlFor = id;
-        label.textContent = f.label;
-
-        const input = document.createElement('input');
-        input.id = id;
-        input.type = 'number';
-        input.step = '1';
-        input.className = 'input';
-        if (f.min !== undefined) input.min = String(f.min);
-        input.addEventListener('input', () => input.classList.remove('invalid'));
-
-        el.fields.append(label, input);
-        inputs[f.key] = input;
+      const pointBased = Shapes.TYPES[nextType].pointBased;
+      el.fields.classList.toggle('point-grid', Boolean(pointBased));
+      const list = Shapes.fields(nextType, count);
+      if (pointBased) {
+        for (let i = 0; i < list.length; i += 2) {
+          const label = document.createElement('label');
+          label.className = 'label';
+          label.htmlFor = `shape-field-${list[i].key}`;
+          label.textContent = list[i].label.replace(' x', '');
+          el.fields.append(label, numberInput(`shape-field-${list[i].key}`, list[i]),
+            numberInput(`shape-field-${list[i + 1].key}`, list[i + 1]));
+        }
+      } else {
+        for (const f of list) {
+          const id = `shape-field-${f.key}`;
+          const label = document.createElement('label');
+          label.className = 'label';
+          label.htmlFor = id;
+          label.textContent = f.label;
+          el.fields.append(label, numberInput(id, f));
+        }
       }
       type = nextType;
+      layout = `${nextType}:${count}`;
     }
 
     /**
      * Pokazuje formularz.
-     * @param {{type: string, values: object, selected: boolean}|null} view
+     * @param {{type: string, values: object, selected: boolean, count?: number}|null} view
+     *   count – liczba punktów (krzywa Béziera, wielokąt)
      *   null -> brak formularza, tylko podpowiedź (hint)
      * @param {string} [hint]
      */
@@ -79,14 +104,16 @@
       if (!view) {
         el.title.textContent = 'Parametry';
         type = null;
+        layout = null;
         hasSelection = false;
         return;
       }
 
       // Wpisane ręcznie wartości nowego kształtu zostawiamy, dopóki
-      // użytkownik nie zmieni typu ani nie zaznaczy innego obiektu.
-      const keepTyped = !view.selected && !hasSelection && view.type === type;
-      if (view.type !== type) buildFields(view.type);
+      // użytkownik nie zmieni typu / liczby punktów ani nie zaznaczy obiektu.
+      const nextLayout = `${view.type}:${view.count || 0}`;
+      const keepTyped = !view.selected && !hasSelection && nextLayout === layout;
+      if (nextLayout !== layout) buildFields(view.type, view.count || 0);
       if (!keepTyped) {
         for (const key in inputs) {
           inputs[key].value = view.values[key];
@@ -95,8 +122,10 @@
       }
 
       hasSelection = view.selected;
-      const label = Shapes.TYPES[view.type].label;
-      el.title.textContent = view.selected ? `Zaznaczony: ${label.toLowerCase()}` : `Nowy: ${label.toLowerCase()}`;
+      let label = Shapes.TYPES[view.type].label.toLowerCase();
+      if (view.type === 'bezier') label += ` stopnia ${view.count - 1}`;
+      if (view.type === 'polygon') label += ` (${view.count} wierzchołki)`;
+      el.title.textContent = view.selected ? `Zaznaczony: ${label}` : `Nowy: ${label}`;
       el.add.textContent = view.selected ? 'Dodaj jako nowy' : 'Dodaj';
       el.apply.hidden = !view.selected;
       el.restyle.hidden = !view.selected;
