@@ -51,7 +51,7 @@ index.html
 | `thresholding.js` | `BioEditor.Thresholding` | Biometria 3 | Zaawansowana binaryzacja: Kapur (entropia), Niblack, Sauvola, Phansalkar, Bernsen i własna „Otsu z kompensacją oświetlenia”; rejestr metod z parametrami. |
 | `keystroke.js` | `BioEditor.Keystroke` | Biometria 5 | Keystroke Dynamics: wczytanie próbek (pomiary klawisz / flight / dwell), etykiety użytkowników z nazw plików, 4 zestawy wektorów cech. |
 | `classifiers.js` | `BioEditor.Classifiers` | Biometria 5 | 8 metryk odległości, k-NN, Naive Bayes (lokalny na k sąsiadach i globalny), najbliższy centroid (k-Means), drzewo decyzyjne, testy leave-one-out. |
-| `skeleton.js` | `BioEditor.Skeleton` | Biometria 6 | Szkieletyzacja obrazu binarnego: Zhang-Suen, Guo-Hall, K3M; sąsiedzi P2…P9 piksela. |
+| `skeleton.js` | `BioEditor.Skeleton` | Biometria 6 | Szkieletyzacja obrazu binarnego: Zhang-Suen, Zhang-Wang, Guo-Hall, KMM, K3M; sąsiedzi P2…P9 piksela. |
 | `fingerprint.js` | `BioEditor.Fingerprint` | Biometria 6 | Potok odcisku palca: wygładzenie, binaryzacja, szkielet, maska odcisku, pole kierunków, Crossing Number (typy minucji), filtrowanie, porównanie dwóch odcisków (głosowanie Hougha), podświetlenie minucji. |
 | `colorRegions.js` | `BioEditor.ColorRegions` | Grafika 5 | Udział koloru w obrazie (tereny zielone i inne): klasyfikacja pikseli w HSV lub wskaźnikiem ExG, gotowe warianty, wizualizacja. |
 | `transform2d.js` | `BioEditor.Transform2D` | Grafika 4 | Macierze 3×3 we współrzędnych jednorodnych: przesunięcie, obrót, skalowanie, złożenie, przekształcenie względem punktu. |

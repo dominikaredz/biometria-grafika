@@ -231,9 +231,180 @@
     return b;
   }
 
+  // ---------- KMM (Saeed, Niedzielski 1999; Saeed i in. 2001) ----------
+
+  /**
+   * Waga, dla której piksel ma 2, 3 lub 4 sąsiadów "przyklejonych" – leżących
+   * obok siebie na okręgu sąsiadów (np. 3 = góra + prawy górny). Budujemy ją
+   * zamiast przepisywać: ciąg 2–4 jedynek zaczynający się w każdym z 8 miejsc
+   * okręgu → 3 · 8 = 24 wagi. Kolejność bitów na okręgu: 1, 2, 4, …, 128
+   * (zgodnie z ruchem wskazówek zegara od góry).
+   */
+  const KMM_STICKING = (() => {
+    const t = new Uint8Array(256);
+    for (let len = 2; len <= 4; len++) {
+      for (let start = 0; start < 8; start++) {
+        let w = 0;
+        for (let k = 0; k < len; k++) w |= 1 << ((start + k) % 8);
+        t[w] = 1;
+      }
+    }
+    return t;
+  })();
+
+  /**
+   * "Tablica wycięć" KMM: wagi (te same co w K3M), przy których piksel
+   * konturu wolno usunąć. Wszystkie opisują sąsiedztwo, w którym sąsiedzi
+   * tworzą jeden 8-spójny kawałek – usunięcie piksela niczego nie rozspójni.
+   */
+  const KMM_DELETION = (() => {
+    const list = [3, 5, 7, 12, 13, 14, 15, 20, 21, 22, 23, 28, 29, 30, 31, 48, 52, 53, 54, 55, 56, 60, 61, 62, 63,
+      65, 67, 69, 71, 77, 79, 80, 81, 83, 84, 85, 86, 87, 88, 89, 91, 92, 93, 94, 95, 97, 99, 101, 103, 109, 111,
+      112, 113, 115, 116, 117, 118, 119, 120, 121, 123, 124, 125, 126, 127, 131, 133, 135, 141, 143, 149, 151, 157,
+      159, 181, 183, 189, 191, 192, 193, 195, 197, 199, 205, 207, 208, 209, 211, 212, 213, 214, 215, 216, 217, 219,
+      220, 221, 222, 223, 224, 225, 227, 229, 231, 237, 239, 240, 241, 243, 244, 245, 246, 247, 248, 249, 251, 252,
+      253, 254, 255];
+    const t = new Uint8Array(256);
+    for (const v of list) t[v] = 1;
+    return t;
+  })();
+
+  /**
+   * KMM – poprzednik K3M, algorytm SEKWENCYJNY (usuwa piksel od razu, więc
+   * decyzja o następnym pikselu widzi już zmiany – inaczej niż Zhang-Suen).
+   * Piksele dostają ETYKIETY, a jedna iteracja ma 4 kroki:
+   *
+   *   1. etykieta 2 – piksel konturu stykający się z tłem BOKIEM
+   *      (tło u góry, z prawej, u dołu lub z lewej),
+   *      etykieta 3 – piksel stykający się z tłem tylko NAROŻNIKIEM,
+   *   2. etykieta 4 – piksel konturu (2 lub 3), który ma 2, 3 lub 4
+   *      przyklejonych sąsiadów: to "wystające" rogi i końcówki brzegu,
+   *   3. usuń piksele z etykietą 4,
+   *   4. przejdź po pikselach 2, potem 3: jeśli waga ∈ tablica wycięć – usuń,
+   *      w przeciwnym razie piksel zostaje (wraca do zwykłego "1").
+   * Powtarzaj, dopóki coś się usuwa.
+   *
+   * Uwaga implementacyjna: w kroku 3 sprawdzamy jeszcze, czy aktualna waga
+   * piksela "4" leży w tablicy wycięć. Bez tego mały blok 2×2 (każdy piksel
+   * ma 3 przyklejonych sąsiadów) znikałby w całości.
+   *
+   * Złożoność: każda iteracja to O(W·H), iteracji ≈ połowa grubości
+   * najgrubszej linii. Wagi liczymy jednym wzorem, reguły to odczyt z
+   * tablicy 256 wartości (O(1)).
+   *
+   * @param {Uint8Array} bin
+   * @param {number} W
+   * @param {number} H
+   * @returns {Uint8Array} szkielet
+   */
+  function kmm(bin, W, H) {
+    const b = Uint8Array.from(bin);
+    let changed = true;
+    while (changed) {
+      changed = false;
+      const edge = []; // etykieta 2
+      const corner = []; // etykieta 3
+      const sticking = []; // etykieta 4
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const i = y * W + x;
+          if (!b[i]) continue;
+          const w = k3mWeight(b, W, H, x, y);
+          // bity 1, 4, 16, 64 = sąsiedzi "bokiem" (góra, prawo, dół, lewo)
+          const touchesSide = (w & 85) !== 85;
+          const touchesCorner = (w & 170) !== 170;
+          if (!touchesSide && !touchesCorner) continue; // wnętrze obiektu
+          if (KMM_STICKING[w]) sticking.push(i);
+          else if (touchesSide) edge.push(i);
+          else corner.push(i);
+        }
+      }
+      for (const list of [sticking, edge, corner]) {
+        for (const i of list) {
+          if (KMM_DELETION[k3mWeight(b, W, H, i % W, (i / W) | 0)]) {
+            b[i] = 0;
+            changed = true;
+          }
+        }
+      }
+    }
+    return b;
+  }
+
+  // ---------- Zhang-Wang (1988) ----------
+
+  /** A(P) – liczba przejść 0→1 w ciągu sąsiadów P2,P3,…,P9,P2 piksela (x, y). */
+  function transitions(b, W, H, x, y) {
+    const n = neighbours(b, W, H, x, y);
+    let A = 0;
+    for (let i = 0; i < 8; i++) if (!n[i] && n[(i + 1) % 8]) A++;
+    return A;
+  }
+
+  /** Czy blok 2×2 o lewym górnym rogu (x, y) jest samotny (okno 4×4 wokół niego ma tylko te 4 piksele)? */
+  function isolatedBlock(b, W, H, x, y) {
+    let n = 0;
+    for (let dy = -1; dy <= 2; dy++) for (let dx = -1; dx <= 2; dx++) n += px(b, W, H, x + dx, y + dy);
+    return n === 4;
+  }
+
+  /**
+   * Zhang-Wang: modyfikacja równoległego algorytmu Rutovitza (ta sama rodzina
+   * co Zhang-Suen, ale w JEDNYM kroku na iterację, bez dwóch podkroków).
+   *
+   * Piksel P1 jest usuwany, gdy:
+   *   2 <= B(P1) <= 6  i  A(P1) = 1        – jak w Zhang-Suen,
+   *   P2·P4·P8 = 0  lub  A(P2) ≠ 1,
+   *   P2·P4·P6 = 0  lub  A(P4) ≠ 1.
+   * Ostatnie dwa warunki zaglądają do sąsiedztwa SĄSIADÓW P2 (góra) i P4
+   * (prawo), czyli okno ma 4×4 piksele. Chronią linię o grubości 2: gdy
+   * piksel nad nami (lub obok) też "nadaje się" do usunięcia, zostawiamy
+   * jeden z dwóch – bez tego równoległe usuwanie zjadłoby całą linię.
+   * Dzięki temu wystarcza jeden podkrok, więc iteracji jest mniej niż
+   * w Zhang-Suen.
+   *
+   * Uzupełnienie (nasze, nie z pracy): obiekt o parzystym rozmiarze
+   * (np. kwadrat 16×16) kurczy się do bloku 2×2, a wtedy wszystkie 4 piksele
+   * spełniają warunki naraz i obiekt znika – typowa wada algorytmów
+   * równoległych. Dlatego lewy górny piksel takiego samotnego bloku
+   * (B = 3, sąsiedzi P4, P5, P6, nic więcej w oknie 4×4) zostawiamy – z kwadratu zostaje punkt.
+   *
+   * @param {Uint8Array} bin
+   * @param {number} W
+   * @param {number} H
+   * @returns {Uint8Array} szkielet
+   */
+  function zhangWang(bin, W, H) {
+    const b = Uint8Array.from(bin);
+    const toDelete = [];
+    let changed = true;
+    while (changed) {
+      changed = false;
+      toDelete.length = 0;
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          if (!b[y * W + x]) continue;
+          const [p2, p3, p4, p5, p6, p7, p8, p9] = neighbours(b, W, H, x, y);
+          const B = p2 + p3 + p4 + p5 + p6 + p7 + p8 + p9;
+          if (B < 2 || B > 6) continue;
+          if (transitions(b, W, H, x, y) !== 1) continue;
+          if (B === 3 && p4 && p5 && p6 && isolatedBlock(b, W, H, x, y)) continue; // samotny blok 2×2 – zostaw 1 piksel
+          if (p2 * p4 * p8 !== 0 && transitions(b, W, H, x, y - 1) === 1) continue;
+          if (p2 * p4 * p6 !== 0 && transitions(b, W, H, x + 1, y) === 1) continue;
+          toDelete.push(y * W + x);
+        }
+      }
+      for (const i of toDelete) b[i] = 0;
+      if (toDelete.length) changed = true;
+    }
+    return b;
+  }
+
   const ALGORITHMS = {
     zhangSuen: { label: 'Zhang-Suen (1984)', run: zhangSuen },
+    zhangWang: { label: 'Zhang-Wang (1988)', run: zhangWang },
     guoHall: { label: 'Guo-Hall (1989)', run: guoHall },
+    kmm: { label: 'KMM (Saeed i in., 2001)', run: kmm },
     k3m: { label: 'K3M (Saeed i in., 2010)', run: k3m },
   };
 
@@ -249,5 +420,5 @@
     return ALGORITHMS[algorithm].run(bin, W, H);
   }
 
-  BioEditor.Skeleton = { ALGORITHMS, skeletonize, zhangSuen, guoHall, k3m, neighbours };
+  BioEditor.Skeleton = { ALGORITHMS, skeletonize, zhangSuen, zhangWang, guoHall, kmm, k3m, neighbours };
 })(typeof window !== 'undefined' ? window : globalThis);
