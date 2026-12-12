@@ -2,6 +2,8 @@
 
 **Status:** ✅ zrealizowane (5 z 6 metod z listy + własna)
 
+**Jak pokazać działanie:** [`testy/biometria-03-binaryzacja-lokalna.md`](../testy/biometria-03-binaryzacja-lokalna.md) – co kliknąć i co powinno być widać.
+
 ## Treść zadania
 
 - Zaimplementować wybrane 3 algorytmy (75%, 3 × 25%):

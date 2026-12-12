@@ -3,6 +3,8 @@
 **Status:** ✅ zrealizowane – sprawdzone na syntetycznych odciskach; do potwierdzenia na
 prawdziwych odciskach z zajęć
 
+**Jak pokazać działanie:** [`testy/biometria-06-szkieletyzacja-minucje.md`](../testy/biometria-06-szkieletyzacja-minucje.md) – co kliknąć i co powinno być widać.
+
 ## Treść zadania
 
 1. Zaimplementuj dowolne dwie metody szkieletyzacji (50%).
@@ -67,9 +69,9 @@ Dodatkowe 10 punktów za implementację dodatkowych algorytmów.
   odchylenia 12. Przy szumie skanera o odchyleniu ≥ 13 całe tło przechodziło ten próg i
   na brzegu obrazu powstawało ok. 45 fałszywych zakończeń. Wyszło to przy teście plików
   PNG w przeglądarce. Teraz poziom szumu jest szacowany z samego obrazu, a test
-  regresji w `odciski.test.js` pilnuje, żeby róg obrazu (tło) nie trafiał do maski przy
-  szumie 8–28.
-- **Syntetyczne odciski do testów** (`testy/generuj-odcisk.js`) powstają z modelu fazowego
+  regresji pilnował, żeby róg obrazu (tło) nie trafiał do maski przy
+  szumie 8–28 (test usunięty później razem z pozostałymi testami JS).
+- **Syntetyczne odciski do testów** (`testy/dane/odciski/`) powstały z modelu fazowego
   linii papilarnych. Każdy punkt osobliwy `±atan2(y − yᵢ, x − xᵢ)` w fazie tworzy jedną
   minucję. Drugie „przyłożenie” palca to ten sam wzór w obróconych i przesuniętych
   współrzędnych, z innym szumem i dociskiem.
@@ -84,7 +86,7 @@ Dodatkowe 10 punktów za implementację dodatkowych algorytmów.
 | obrót 25° / −40° (Zhang-Suen) | ≥ 0,58 | ≤ 0,28 | 72/72 |
 | szum 20 | 0,51–0,97 | 0,27 | 36/36 |
 | bardzo silny szum (30) i słaby docisk (0,6) | 0,32–0,62 | 0,23 | 35/36 |
-| pliki PNG z `generuj-odcisk.js` w przeglądarce (4 palce) | 0,64–0,93 | 0,22 | 8/8 |
+| pliki PNG z `testy/dane/odciski/` w przeglądarce (4 palce) | 0,64–0,93 | 0,22 | 8/8 |
 
 Pierwsze trzy wiersze to 5 palców (5 porównań tego samego palca i 20 różnych palców),
 kolejne – 6 palców. Ograniczenie: przy bardzo silnym szumie (odchylenie 30 przy kontraście
@@ -104,7 +106,7 @@ wyraźny, ale próg 0,35 warto sprawdzić na prawdziwych odciskach.
 | Zhang-Suen, Guo-Hall, K3M | `js/skeleton.js` |
 | Potok, Crossing Number, maska, kierunki, porównanie, wizualizacja | `js/fingerprint.js` |
 | Panel „Odciski” | `js/fingerprintPanel.js`, `index.html`, `js/main.js` |
-| Testy, generator odcisków | `testy/odciski.test.js`, `testy/generuj-odcisk.js` |
+| Instrukcja pokazu, odciski testowe | `testy/biometria-06-szkieletyzacja-minucje.md`, `testy/dane/odciski/` |
 
 Czas dla odcisku 256×320: szkieletyzacja 16–75 ms, pełna analiza ok. 35–60 ms,
 porównanie dwóch odcisków ok. 60 ms.

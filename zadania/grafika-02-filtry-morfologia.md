@@ -2,6 +2,8 @@
 
 **Status:** ✅ zrealizowane
 
+**Jak pokazać działanie:** [`testy/grafika-02-filtry-morfologia.md`](../testy/grafika-02-filtry-morfologia.md) – co kliknąć i co powinno być widać.
+
 ## Treść zadania
 
 Aby projekt został oceniony maksymalnie, powinien posiadać następujące funkcjonalności:

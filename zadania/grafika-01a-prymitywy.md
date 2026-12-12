@@ -2,6 +2,8 @@
 
 **Status:** ✅ zrealizowane
 
+**Jak pokazać działanie:** [`testy/grafika-01a-prymitywy.md`](../testy/grafika-01a-prymitywy.md) – co kliknąć i co powinno być widać.
+
 ## Treść zadania
 
 - Rysowanie trzech prymitywów: **linii, prostokąta, okręgu**

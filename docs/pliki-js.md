@@ -102,5 +102,5 @@ wszystkie kolory to zmienne CSS w `:root` w `css/style.css`.
 
 ## Testy
 
-Folder `testy/` zawiera testy automatyczne (czysty Node, bez npm):
-`node testy/uruchom.js`. Opis i zasady testowania: [`../testy.md`](../testy.md).
+Folder `testy/` zawiera instrukcje pokazu każdego zadania (co kliknąć i co powinno być
+widać) oraz gotowe pliki do wczytania w `testy/dane/`. Spis: [`../testy.md`](../testy.md).

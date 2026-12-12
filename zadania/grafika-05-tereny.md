@@ -2,6 +2,8 @@
 
 **Status:** ✅ zrealizowane
 
+**Jak pokazać działanie:** [`testy/grafika-05-tereny.md`](../testy/grafika-05-tereny.md) – co kliknąć i co powinno być widać.
+
 ## Treść zadania
 
 Aby projekt został oceniony maksymalnie, powinien posiadać następujące funkcjonalności:
@@ -82,4 +84,4 @@ miesza kolory tylko na granicach.
 |---------|-------|
 | Klasyfikacja HSV / ExG, wygładzenie, wizualizacja, gotowe warianty | `js/colorRegions.js` |
 | Panel „Tereny” | `js/colorRegionsPanel.js`, `index.html`, `js/main.js` |
-| Testy | `testy/tereny.test.js` |
+| Instrukcja pokazu, obraz testowy | `testy/grafika-05-tereny.md`, `testy/dane/teren-lotniczy.png` |

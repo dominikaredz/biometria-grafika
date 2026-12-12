@@ -2,6 +2,8 @@
 
 **Status:** ✅ zrealizowane
 
+**Jak pokazać działanie:** [`testy/biometria-01-binaryzacja-histogram.md`](../testy/biometria-01-binaryzacja-histogram.md) – co kliknąć i co powinno być widać.
+
 ## Treść zadania
 
 1. Wczytywanie, wyświetlanie i zapisywanie obrazu (10%)

@@ -1893,10 +1893,14 @@ wyników w obszarze roboczym.
 - **Wczytywanie:** „Wczytaj folder…” (`<input webkitdirectory>` – przeglądarka
   pozwala wybrać cały folder; ścieżki plików są w `webkitRelativePath`) albo
   „Wczytaj pliki…” (zaznaczenie wielu plików). Tekst plików czyta `file.text()`.
-- **Reguła etykiety ustawia się sama:** pliki w jednym folderze (jak w zbiorze
-  z CEZ: `#01_1.txt`) → „początek nazwy pliku”; podfoldery na użytkowników →
-  „nazwa folderu”. Można ją zmienić ręcznie.
-- **`showSummary()`** – liczba próbek, użytkowników i pomiarów po wczytaniu;
+- **Reguła etykiety ustawia się sama (`guessRule()`):** dla każdej reguły liczy,
+  ilu użytkowników ma co najmniej 2 próbki (tylko takich da się rozpoznać w LOO),
+  i wybiera regułę z największą liczbą. Zbiór z CEZ (`#01_1.txt` w jednym
+  folderze) → „początek nazwy pliku” (14 użytkowników), podfoldery na użytkowników
+  → „nazwa folderu”. Można ją zmienić ręcznie.
+- **`showSummary()`** – liczba próbek, użytkowników i pomiarów po wczytaniu.
+  Gdy przycisk testów jest wyłączony (mniej niż 3 próbki albo 1 użytkownik),
+  dopisuje powód i podpowiedź, którą regułę etykiety wybrać;
   ostrzega, gdy użytkownik ma tylko jedną próbkę (nie da się go rozpoznać w LOO)
   i gdy reguła etykiety jest zła (np. każdy plik to „inny użytkownik”).
 - **`run()`** – dla każdego wybranego zestawu cech (z uwagą o pominiętym

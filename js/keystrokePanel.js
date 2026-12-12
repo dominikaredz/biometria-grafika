@@ -37,8 +37,7 @@
     el.features.add(new Option('Wszystkie zestawy (porównanie)', 'all'));
     el.features.value = 'all';
 
-    function samples() {
-      const rule = el.labelRule.value;
+    function samples(rule = el.labelRule.value) {
       return files
         .map((f) => ({ label: Keystroke.labelFromPath(f.path, rule), path: f.path, measurements: Keystroke.parseSample(f.text) }))
         .filter((s) => s.measurements.length > 0);
@@ -60,15 +59,51 @@
         + `użytkowników: ${perUser.size}, pomiarów: ${meas}.`
         + (single ? ` Uwaga: ${single} użytkowników ma tylko 1 próbkę – w LOO nie da się ich rozpoznać.` : '');
       el.run.disabled = s.length < 3 || perUser.size < 2;
+      // Powód wyłączonego przycisku – żeby nie trzeba było zgadywać
+      if (s.length < 3) {
+        el.summary.textContent += ' Za mało próbek do testu (potrzeba co najmniej 3).';
+      } else if (perUser.size < 2) {
+        el.summary.textContent += ' Wszystkie próbki mają tę samą etykietę – zmień „Użytkownik (etykieta) brany z”'
+          + ' (np. na „początku nazwy pliku”), test wymaga co najmniej 2 użytkowników.';
+      } else if (perUser.size === s.length) {
+        el.summary.textContent += ' Każda próbka ma inną etykietę – prawdopodobnie zła reguła etykiety.';
+      }
+    }
+
+    /**
+     * Automatyczny wybór reguły etykiety. Dla każdej reguły („nazwa folderu”,
+     * „początek nazwy pliku”, „nazwa bez numeru”) liczymy, ilu użytkowników
+     * ma co najmniej 2 próbki – tylko takich da się rozpoznać w leave-one-out.
+     * Wygrywa reguła z największą liczbą; przy remisie decyduje kolejność
+     * (folder pierwszy, gdy pliki leżą w kilku folderach).
+     *   CEZ (#01_1.txt w jednym folderze): folder → 1, początek nazwy → 14,
+     *   user01/proba1.txt: folder → 10, początek nazwy („proba1”) → 6.
+     * Wcześniej decydowała sama struktura folderów, co zawodziło np. przy
+     * dodatkowym pliku w innym podfolderze.
+     */
+    function guessRule() {
+      const nested = new Set(files.map((f) => f.path.split('/').slice(0, -1).join('/')));
+      const order = nested.size > 1 ? ['folder', 'prefix', 'letters'] : ['prefix', 'letters', 'folder'];
+      let best = order[0];
+      let bestScore = -1;
+      for (const rule of order) {
+        const count = new Map();
+        for (const x of samples(rule)) count.set(x.label, (count.get(x.label) || 0) + 1);
+        const score = [...count.values()].filter((n) => n >= 2).length;
+        if (score > bestScore) {
+          best = rule;
+          bestScore = score;
+        }
+      }
+      return best;
     }
 
     async function load(fileList) {
       const list = Array.from(fileList).filter((f) => !f.name.startsWith('.'));
       files = await Promise.all(list.map(async (f) => ({ path: f.webkitRelativePath || f.name, text: await f.text() })));
-      // Pliki bez podfolderów (np. zbiór z CEZ: "#01_1.txt") – użytkownik w nazwie pliku.
-      // W folderze z podfolderami na użytkowników zostawiamy regułę "folder".
-      const nested = new Set(files.map((f) => f.path.split('/').slice(0, -1).join('/')));
-      el.labelRule.value = nested.size > 1 ? 'folder' : 'prefix';
+      // Zbiór z CEZ ("#01_1.txt" w jednym folderze) → początek nazwy pliku;
+      // podfoldery na użytkowników (user01/proba1.txt) → nazwa folderu.
+      el.labelRule.value = guessRule();
       showSummary();
       setStatus(`wczytano ${files.length} plików z próbkami`);
     }

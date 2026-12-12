@@ -2,6 +2,8 @@
 
 **Status:** ✅ zrealizowane
 
+**Jak pokazać działanie:** [`testy/grafika-03-bezier.md`](../testy/grafika-03-bezier.md) – co kliknąć i co powinno być widać.
+
 ## Treść zadania
 
 Aby projekt został oceniony maksymalnie, powinien posiadać następujące funkcjonalności:
@@ -68,4 +70,4 @@ kontrolnej (ok. 1 odcinek na 3 px, min. 16), więc krzywa jest gładka niezależ
 | Model krzywej, de Casteljau, łamana, trafienie myszą | `js/shapes.js` – `bezierPoint`, `bezierPolyline` |
 | Tworzenie wieloma kliknięciami, łamana kontrolna na podglądzie | `js/drawingTool.js` |
 | Pola P₀…Pₙ (dynamiczne) | `js/shapeForm.js` |
-| Testy | `testy/krzywe-przeksztalcenia.test.js` |
+| Instrukcja pokazu | `testy/grafika-03-bezier.md` |

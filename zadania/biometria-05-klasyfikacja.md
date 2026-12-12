@@ -3,6 +3,8 @@
 **Status:** ✅ zrealizowane – na zbiorze z CEZ najlepszy wynik **100%** (42/42),
 286 z 388 badanych kombinacji powyżej 80%
 
+**Jak pokazać działanie:** [`testy/biometria-05-klasyfikacja.md`](../testy/biometria-05-klasyfikacja.md) – co kliknąć i co powinno być widać.
+
 ## Treść zadania
 
 1. Zaimplementuj klasyfikatory:
@@ -71,7 +73,7 @@ pisania prawdziwych osób).
 - **Braki** (litera nie wystąpiła w próbce) uzupełniamy średnią cechy z całego zbioru.
 - **Standaryzacja i uzupełnianie braków** używają statystyk całego zbioru, ale bez
   etykiet, więc nie zdradzają odpowiedzi. Test „losowe etykiety → wynik
-  na poziomie przypadku” to potwierdza (`testy/klasyfikacja.test.js`).
+  na poziomie przypadku” to potwierdzał.
 - **Etykieta użytkownika** do wyboru: nazwa folderu (`user01/proba1.txt`),
   początek nazwy pliku (`user01_1.txt`) albo nazwa bez numeru (`anna3.txt`).
 
@@ -90,7 +92,7 @@ Litery/digrafy biorą udział tylko wtedy, gdy występują w co najmniej połowi
 
 ### Dane syntetyczne (sprawdzenie działania programu)
 
-Zbiór z generatora `testy/generuj-keystroke.js`: 20 użytkowników × 6 próbek,
+Zbiór syntetyczny (generator danych): 20 użytkowników × 6 próbek,
 duży szum (`szum = 3`). Szansa przy losowaniu = 5%.
 
 | Zestaw cech | najlepszy k-NN | NB na 10 sąsiadach (najlepsza metryka) | NB (cały zbiór) | centroid | drzewo |
@@ -191,7 +193,7 @@ nie jest przypadkiem.
 | Wczytanie próbek, etykiety, wektory cech | `js/keystroke.js` |
 | Metryki, k-NN, Naive Bayes, centroid (k-Means), drzewo, leave-one-out | `js/classifiers.js` |
 | Panel „Klasyfikacja” i tabele wyników w obszarze roboczym | `js/keystrokePanel.js`, `index.html`, `js/main.js` |
-| Testy jednostkowe i generator danych | `testy/klasyfikacja.test.js`, `testy/generuj-keystroke.js` |
+| Instrukcja pokazu i dane syntetyczne | `testy/biometria-05-klasyfikacja.md`, `testy/dane/keystroke/` |
 
 Szybkość: macierz odległości liczona raz na metrykę, sąsiedzi sortowani raz na
 próbkę, potem wszystkie k liczone od razu. 96 próbek × 4 zestawy × 8 metryk ×
