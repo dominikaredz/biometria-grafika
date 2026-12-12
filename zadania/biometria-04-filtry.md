@@ -2,6 +2,8 @@
 
 **Status:** ✅ zrealizowane (4 z 4 filtrów + maski dowolnego rozmiaru + Predator)
 
+**Jak pokazać działanie:** [`testy/biometria-04-filtry.md`](../testy/biometria-04-filtry.md) – co kliknąć i co powinno być widać.
+
 ## Treść zadania
 
 1. Zaimplementuj 3 algorytmy z 4 (90%, 3 × 30%):

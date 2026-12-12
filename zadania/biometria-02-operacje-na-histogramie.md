@@ -2,6 +2,8 @@
 
 **Status:** ✅ zrealizowane
 
+**Jak pokazać działanie:** [`testy/biometria-02-operacje-na-histogramie.md`](../testy/biometria-02-operacje-na-histogramie.md) – co kliknąć i co powinno być widać.
+
 ## Treść zadania
 
 Zaimplementować:

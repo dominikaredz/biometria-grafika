@@ -2,6 +2,8 @@
 
 **Status:** ✅ zrealizowane
 
+**Jak pokazać działanie:** [`testy/grafika-04-przeksztalcenia.md`](../testy/grafika-04-przeksztalcenia.md) – co kliknąć i co powinno być widać.
+
 ## Treść zadania
 
 Aby projekt został oceniony maksymalnie, powinien posiadać następujące funkcjonalności:
@@ -101,7 +103,7 @@ Jeśli nie ma otwartego obrazu, wczytanie tworzy pustą kanwę zapisanego rozmia
 | Wielokąt, przekształcenie figury macierzą, środek, zapis/odczyt | `js/shapes.js` – `transform`, `center`, `serialize`, `deserialize` |
 | Mysz: tryby Przesuń / Obróć / Skaluj / Punkt, punkt odniesienia | `js/drawingTool.js` |
 | Panel „Przekształć”, autozapis, macierz w panelu | `index.html`, `js/main.js` |
-| Testy | `testy/krzywe-przeksztalcenia.test.js` |
+| Instrukcja pokazu, przykładowe figury | `testy/grafika-04-przeksztalcenia.md`, `testy/dane/figury-przyklad.json` |
 
 Sprawdzenie: kwadrat 300–500 przeskalowany ×2 względem (400, 300) myszą i obrócony myszą
 o 90° ma wierzchołki dokładnie (600, 100), (600, 500), (200, 500), (200, 100).

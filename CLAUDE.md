@@ -81,8 +81,8 @@ js/colorRegionsPanel.js – panel „Tereny” (BioEditor.ColorRegionsPanel)
 js/main.js              – stan aplikacji, obsługa zdarzeń, „klej” (ładowany ostatni)
 zadania/                – treści zadań, status, notatki z realizacji
 docs/                   – dokumentacja kodu (pliki-js.md – skrót, przewodnik-po-kodzie.md – szczegóły)
-testy/                  – testy automatyczne w Node (uruchom.js, *.test.js, generatory danych: keystroke, odciski)
-testy.md                – jak testować kolejne zadania
+testy/                  – instrukcje pokazu każdego zadania (*.md: co kliknąć, co ma być widać) + testy/dane/ (pliki do wczytania)
+testy.md                – spis instrukcji pokazu i plików testowych
 ```
 
 ### Konwencje modułów
@@ -126,10 +126,11 @@ testy.md                – jak testować kolejne zadania
 ## Uruchamianie i testowanie
 
 - Uruchomienie: otworzyć `index.html` w przeglądarce (bez serwera).
-- **Testy automatyczne:** `node testy/uruchom.js` (czysty Node, bez npm; opis
-  w `testy.md`). Przed commitem wszystkie muszą przechodzić. Do nowego algorytmu
-  dopisz test w `testy/<temat>.test.js` – najlepiej porównanie z wolną
-  implementacją wzorcową z definicji.
+- **Testy = instrukcje pokazu** w `testy/<zadanie>.md` (nazwy jak w `zadania/`): tabela
+  „wymaganie → co klikasz → co powinno być widać” + „co powiedzieć prowadzącemu”.
+  Użytkownik nie chce testów w JS – nie dodawaj plików `*.test.js`. Do nowego zadania
+  dopisz instrukcję pokazu i potrzebne pliki do `testy/dane/`; oczekiwane wyniki w tabeli
+  sprawdź w przeglądarce (Playwright w środowisku chmurowym).
 - Interfejs: ręcznie w przeglądarce (konsola bez błędów, odświeżenie Ctrl + F5).
 - Zakładka „Klasyfikacja” pokazuje w obszarze roboczym tabele wyników zamiast
   kanwy (`showWorkspaceFor` w `main.js`); zakładka „Przekształć” włącza narzędzie
@@ -138,7 +139,7 @@ testy.md                – jak testować kolejne zadania
   ułamkowymi; przekształcenia idą przez `Shapes.transform(shape, M)` z macierzą
   z `Transform2D`. Figury zapisują się automatycznie w `localStorage`
   (`bioEditor.shapes`).
-- Instrukcje testowania każdego zadania: `testy.md`, punkt 3.
+- Spis instrukcji pokazu: `testy.md`.
 - Nowa metoda binaryzacji = wpis w `Thresholding.METHODS` (parametry) + funkcja
   progu; pola w interfejsie budują się same (`UI.createParamFields`).
 - Chromium + Playwright są dostępne w środowisku chmurowym, jeśli trzeba

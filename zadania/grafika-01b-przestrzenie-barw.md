@@ -2,6 +2,8 @@
 
 **Status:** ✅ zrealizowane
 
+**Jak pokazać działanie:** [`testy/grafika-01b-przestrzenie-barw.md`](../testy/grafika-01b-przestrzenie-barw.md) – co kliknąć i co powinno być widać.
+
 ## Treść zadania
 
 - Dwie możliwości wyboru koloru przez użytkownika: **RGB oraz CMYK**
