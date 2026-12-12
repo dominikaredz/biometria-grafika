@@ -1991,9 +1991,35 @@ to odczyt z gotowej listy wag (LUT). Jedna iteracja:
 - powtarzaj, dopóki coś się zmienia; na końcu faza A1pix ścienia miejsca
   o grubości 2 do 1 piksela.
 
+#### `zhangWang(bin, W, H)` – Zhang-Wang (1988) – algorytm dodatkowy
+
+Modyfikacja równoległego algorytmu Rutovitza: **jeden** krok na iterację
+(Zhang-Suen ma dwa). Piksel usuwamy, gdy `2 ≤ B ≤ 6`, `A = 1` (jak w Zhang-Suen) oraz:
+- `P2·P4·P8 = 0` lub `A(P2) ≠ 1`,
+- `P2·P4·P6 = 0` lub `A(P4) ≠ 1`.
+
+`A(P2)` i `A(P4)` liczy funkcja `transitions` dla sąsiada z góry i z prawej –
+okno ma więc 4×4 piksele. Dzięki temu z dwóch pikseli linii grubości 2 znika
+tylko jeden, choć oba „wyglądają” na brzegowe. Uzupełnienie (nasze):
+`isolatedBlock` – z samotnego bloku 2×2 zostaje lewy górny piksel (bez tego
+kwadrat o parzystym boku znikał cały).
+
+#### `kmm(bin, W, H)` – KMM (Saeed i in., 2001) – algorytm dodatkowy
+
+Poprzednik K3M, **sekwencyjny**, z tymi samymi wagami sąsiedztwa (`k3mWeight`).
+Jedna iteracja:
+1. etykieta 2 – piksel stykający się z tłem bokiem; 3 – tylko narożnikiem,
+2. etykieta 4 – piksel konturu z 2, 3 lub 4 sąsiadami w ciągłym łuku
+   (tablica `KMM_STICKING` – budowana w kodzie: ciągi 2–4 bitów w 8 obrotach),
+3. usuń piksele 4, potem 2, potem 3 – każdy tylko, gdy jego **bieżąca** waga
+   jest w „tablicy wycięć” `KMM_DELETION`.
+
+Powtarzamy, dopóki coś się usuwa. Sprawdzenie wagi przy pikselach 4 to nasze
+uzupełnienie (bez niego blok 2×2 znikał cały).
+
 #### `ALGORITHMS`, `skeletonize(bin, W, H, algorytm)`
 
-Rejestr algorytmów (`zhangSuen`, `guoHall`, `k3m` z nazwą do listy w panelu)
+Rejestr algorytmów (`zhangSuen`, `zhangWang`, `guoHall`, `kmm`, `k3m` z nazwą do listy w panelu)
 i funkcja wybierająca algorytm po nazwie.
 
 **Złożoność:** każda iteracja to przejście po całym obrazie, a iteracji jest

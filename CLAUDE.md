@@ -62,7 +62,7 @@ js/thresholding.js      – Kapur, Niblack, Sauvola, Phansalkar, Bernsen, własn
 js/convolution.js       – splot z dowolną maską, gotowe maski (BioEditor.Convolution)
 js/keystroke.js         – Keystroke Dynamics: próbki, wektory cech (BioEditor.Keystroke)
 js/classifiers.js       – metryki, k-NN, Naive Bayes, centroid, drzewo, leave-one-out (BioEditor.Classifiers)
-js/skeleton.js          – szkieletyzacja: Zhang-Suen, Guo-Hall, K3M (BioEditor.Skeleton)
+js/skeleton.js          – szkieletyzacja: Zhang-Suen, Zhang-Wang, Guo-Hall, KMM, K3M (BioEditor.Skeleton)
 js/fingerprint.js       – odciski: maska, pole kierunków, Crossing Number, porównanie (BioEditor.Fingerprint)
 js/colorRegions.js      – udział koloru w obrazie, tereny zielone HSV / ExG (BioEditor.ColorRegions)
 js/colorSpaces.js       – konwersje RGB/CMYK/HSV/HEX (BioEditor.ColorSpaces)

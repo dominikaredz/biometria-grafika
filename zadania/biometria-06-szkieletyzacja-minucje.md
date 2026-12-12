@@ -28,7 +28,7 @@ Dodatkowe 10 punktów za implementację dodatkowych algorytmów.
 
 ## Checklista wymagań
 
-- [x] Szkieletyzacja: **Zhang-Suen**, **Guo-Hall** oraz **K3M** – trzeci algorytm jako dodatek
+- [x] Szkieletyzacja: **Zhang-Suen**, **Guo-Hall** oraz dodatkowo **K3M**, **KMM** i **Zhang-Wang**
 - [x] Crossing Number – wykrywanie minucji na szkielecie
 - [x] Porównanie dwóch odcisków: ten sam palec (obrót, przesunięcie, szum) rozpoznany, inny odrzucony
 - [x] Podświetlenie minucji kolorem (kolor i kształt znacznika wg typu, kreska kierunku linii)
@@ -87,12 +87,32 @@ Dodatkowe 10 punktów za implementację dodatkowych algorytmów.
 | szum 20 | 0,51–0,97 | 0,27 | 36/36 |
 | bardzo silny szum (30) i słaby docisk (0,6) | 0,32–0,62 | 0,23 | 35/36 |
 | pliki PNG z `testy/dane/odciski/` w przeglądarce (4 palce) | 0,64–0,93 | 0,22 | 8/8 |
+| te same pliki, każdy z 5 algorytmów (Zhang-Suen, Zhang-Wang, Guo-Hall, KMM, K3M) | 0,62–1,00 | 0,20 | 8/8 dla każdego |
 
 Pierwsze trzy wiersze to 5 palców (5 porównań tego samego palca i 20 różnych palców),
 kolejne – 6 palców. Ograniczenie: przy bardzo silnym szumie (odchylenie 30 przy kontraście
 linii ok. 60) część minucji ginie lub powstają fałszywe; podobieństwo tego samego palca
 spada wtedy blisko progu. Margines między „ten sam” (≥ 0,5) a „inny” (≤ 0,31) jest
 wyraźny, ale próg 0,35 warto sprawdzić na prawdziwych odciskach.
+
+## KMM i Zhang-Wang – skąd reguły
+
+- **KMM** (Saeed, Niedzielski 1999; Saeed i in. 2001) – poprzednik K3M. Praca o K3M
+  (Saeed i in., AMCS 2010) opisuje go tylko ogólnie (sekwencyjny, 4 fazy, jedna tablica
+  wag). Kroki (etykiety 2/3/4) i „tablica wycięć” są wzięte z powszechnie używanego opisu
+  algorytmu z materiałów dydaktycznych, nie z oryginalnej pracy z 2001 r. Nasze
+  uzupełnienie: piksel „4” usuwamy tylko, gdy jego bieżąca waga jest w tablicy wycięć
+  (inaczej blok 2×2 znikał w całości).
+- **Zhang-Wang** (Zhang, Wang, ICPR 1988, „A modified parallel thinning algorithm”) –
+  modyfikacja równoległego algorytmu Rutovitza: warunki Zhang-Suen (2 ≤ B ≤ 6, A = 1)
+  + `P2·P4·P8 = 0 lub A(P2) ≠ 1` + `P2·P4·P6 = 0 lub A(P4) ≠ 1`, jeden krok na iterację.
+  Pełnego tekstu pracy nie udało się pobrać – warunki według opisów w przeglądach.
+  Nasze uzupełnienie: samotny blok 2×2 zostawia 1 piksel (inaczej kwadrat o parzystym
+  boku znikał w całości).
+- Sprawdzone skryptem (poza repozytorium): brak bloków 2×2 na prostych kształtach,
+  liczba obiektów bez zmian (pasek, skos, pierścień, krzyż, „F”, obraz 512×512),
+  2 końce paska, 0 końców pierścienia, 4 końce i 1 rozwidlenie krzyża (KMM: rozwidlenie
+  w środku krzyża to kilka pikseli). Czas na 512×512: 25–45 ms.
 
 ## Pytania otwarte
 
@@ -103,7 +123,7 @@ wyraźny, ale próg 0,35 warto sprawdzić na prawdziwych odciskach.
 
 | Element | Gdzie |
 |---------|-------|
-| Zhang-Suen, Guo-Hall, K3M | `js/skeleton.js` |
+| Zhang-Suen, Zhang-Wang, Guo-Hall, KMM, K3M | `js/skeleton.js` |
 | Potok, Crossing Number, maska, kierunki, porównanie, wizualizacja | `js/fingerprint.js` |
 | Panel „Odciski” | `js/fingerprintPanel.js`, `index.html`, `js/main.js` |
 | Instrukcja pokazu, odciski testowe | `testy/biometria-06-szkieletyzacja-minucje.md`, `testy/dane/odciski/` |
